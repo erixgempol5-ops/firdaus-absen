@@ -1,0 +1,2632 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Absensi & Penggajian - Firdaus</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- JsBarcode untuk Generator Barcode -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <!-- Html5-QRCode untuk Kamera Scanner Android & PC -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- Supabase JS Client SDK v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0f172a">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0f7ff',
+              100: '#e0effe',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e40af',
+              900: '#1e3a8a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-area, #print-area * {
+        visibility: visible;
+      }
+      #print-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+    @media print {
+      body.printing-idcard * {
+        visibility: hidden;
+      }
+      body.printing-idcard #idcard-print-area,
+      body.printing-idcard #idcard-print-area * {
+        visibility: visible;
+      }
+      body.printing-idcard #idcard-print-area {
+        position: fixed;
+        left: 50%;
+        top: 20px;
+        transform: translateX(-50%);
+        width: auto;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col md:flex-row">
+
+  <!-- Backdrop Mobile Sidebar -->
+  <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-30 hidden md:hidden no-print"></div>
+
+  <!-- Sidebar Navigasi (Drawer di Android, Fixed di PC) -->
+  <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-white flex-shrink-0 no-print flex flex-col justify-between transform -translate-x-full md:translate-x-0 md:static transition-transform duration-200 ease-in-out">
+    <div>
+      <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-blue-400 flex items-center justify-center font-bold text-lg shadow-lg shadow-brand-500/30">
+            F
+          </div>
+          <div>
+            <h1 class="font-bold text-base leading-tight">FIRDAUS</h1>
+            <p class="text-xs text-slate-400">Android & PC v2.1</p>
+          </div>
+        </div>
+        <button type="button" onclick="toggleMobileSidebar()" class="md:hidden p-1.5 text-slate-400 hover:text-white rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Nav Links -->
+      <nav class="p-4 space-y-1">
+        <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-all">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Dashboard</span>
+        </button>
+
+        <button onclick="switchTab('karyawan')" id="nav-karyawan" class="nav-btn w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-all">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span>Data Karyawan</span>
+        </button>
+
+        <button onclick="switchTab('golongan')" id="nav-golongan" class="nav-btn w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-all">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+          <span>Golongan Gaji</span>
+        </button>
+
+        <button onclick="switchTab('absensi')" id="nav-absensi" class="nav-btn w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-brand-600 text-white shadow-md shadow-brand-600/20">
+          <i data-lucide="clock" class="w-4 h-4"></i>
+          <span>Input Absensi</span>
+        </button>
+
+        <button onclick="switchTab('rekap')" id="nav-rekap" class="nav-btn w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-all">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Rekap & Slip Gaji</span>
+        </button>
+
+        <button onclick="switchTab('exporter')" id="nav-exporter" class="nav-btn w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-all">
+          <i data-lucide="database" class="w-4 h-4"></i>
+          <span>Cloud Supabase & SQL</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Status Koneksi & Info Periode -->
+    <div class="p-4 border-t border-slate-800 space-y-2.5">
+      <div onclick="switchTab('exporter')" class="cursor-pointer bg-slate-800/80 hover:bg-slate-800 rounded-xl p-2.5 border border-slate-700/50 flex items-center justify-between transition">
+        <div class="flex items-center space-x-2">
+          <span id="supabase-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <span id="supabase-status-text" class="text-[11px] font-semibold text-slate-300">Mode Lokal (Offline)</span>
+        </div>
+        <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-400"></i>
+      </div>
+
+      <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700/50">
+        <div class="flex items-center space-x-2 text-slate-300 text-xs mb-1 font-semibold">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-brand-500"></i>
+          <span>PERIODE AKTIF</span>
+        </div>
+        <p id="sidebar-periode-display" class="text-xs text-slate-400 font-mono">15 Maret – 14 April</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Konten Utama -->
+  <main class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+    
+    <!-- Top Header -->
+    <header class="bg-white border-b border-slate-200 px-4 md:px-6 py-3.5 flex flex-col md:flex-row items-start md:items-center justify-between no-print gap-3">
+      <div class="flex items-center justify-between w-full md:w-auto">
+        <div class="flex items-center space-x-3">
+          <button type="button" onclick="toggleMobileSidebar()" class="md:hidden p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl border border-slate-200">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div>
+            <h2 id="header-title" class="text-base md:text-lg font-bold text-slate-900">Input Absensi Scan Barcode</h2>
+            <p class="text-[11px] md:text-xs text-slate-500">Sinkronisasi Cloud Android & PC</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pengaturan Periode Penggajian -->
+      <div class="flex items-center justify-between w-full md:w-auto bg-slate-50 border border-slate-200 rounded-xl p-1.5 space-x-1.5 text-xs">
+        <span class="font-semibold text-slate-600 pl-1.5 flex items-center gap-1">
+          <i data-lucide="calendar-range" class="w-3.5 h-3.5 text-brand-600"></i>
+          <span class="hidden sm:inline">Periode:</span>
+        </span>
+        <input type="date" id="periode-start" onchange="updatePeriodeSetting()" class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-brand-500 flex-1 md:flex-none">
+        <span class="text-slate-400">s/d</span>
+        <input type="date" id="periode-end" onchange="updatePeriodeSetting()" class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-brand-500 flex-1 md:flex-none">
+      </div>
+    </header>
+
+    <!-- Area Konten Tab -->
+    <div class="p-4 md:p-6 space-y-6 flex-1">
+
+      <!-- ================= 1. TAB DASHBOARD ================= -->
+      <section id="tab-dashboard" class="tab-content hidden space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500 uppercase">Total Karyawan</p>
+              <div class="w-9 h-9 rounded-xl bg-blue-50 text-brand-600 flex items-center justify-center">
+                <i data-lucide="users" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <h3 id="stat-karyawan" class="text-2xl font-extrabold text-slate-900 mt-2">0</h3>
+            <p class="text-[11px] text-slate-400 mt-1">Karyawan aktif terdaftar</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500 uppercase">Total Gaji Kotor</p>
+              <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="wallet" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <h3 id="stat-gaji" class="text-2xl font-extrabold text-slate-900 mt-2">Rp 0</h3>
+            <p class="text-[11px] text-slate-400 mt-1">Berdasarkan jam kerja efektif</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500 uppercase">Total Kasbon</p>
+              <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <i data-lucide="receipt" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <h3 id="stat-kasbon" class="text-2xl font-extrabold text-amber-600 mt-2">Rp 0</h3>
+            <p class="text-[11px] text-slate-400 mt-1">Potongan pinjaman karyawan</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500 uppercase">Total Gaji Bersih</p>
+              <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <i data-lucide="banknote" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <h3 id="stat-total" class="text-2xl font-extrabold text-brand-600 mt-2">Rp 0</h3>
+            <p class="text-[11px] text-slate-400 mt-1">Termasuk tunjangan kehadiran</p>
+          </div>
+        </div>
+
+        <!-- Grafik -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-800 text-sm mb-4">Distribusi Gaji Bersih per Karyawan</h3>
+            <div class="h-64">
+              <canvas id="chartGaji"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-800 text-sm mb-4">Komposisi Golongan Gaji</h3>
+            <div class="h-64">
+              <canvas id="chartGolongan"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 6. TAB CLOUD SUPABASE & SQL QUERY ================= -->
+      <section id="tab-exporter" class="tab-content hidden space-y-6">
+        <!-- Konfigurasi Koneksi Supabase -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
+            <div>
+              <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                <i data-lucide="cloud" class="w-5 h-5 text-emerald-600"></i>
+                <span>Integrasi Database Cloud Supabase</span>
+              </h3>
+              <p class="text-xs text-slate-500">Hubungkan aplikasi ke Supabase PostgreSQL agar data tersimpan di Cloud & bisa diakses dari banyak perangkat.</p>
+            </div>
+            <span id="supabase-badge-detail" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 self-start sm:self-center">
+              Belum Terhubung (LocalStorage)
+            </span>
+          </div>
+
+          <div id="supabase-error-box" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-xl p-3 text-xs font-mono"></div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Supabase Project URL</label>
+              <input type="url" id="sb-url" placeholder="https://xyzcompany.supabase.co" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Supabase Anon Public Key</label>
+              <input type="password" id="sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 pt-1">
+            <button type="button" onclick="saveAndConnectSupabase()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition shadow-md shadow-emerald-600/20">
+              <i data-lucide="plug-zap" class="w-4 h-4"></i>
+              <span>Simpan & Hubungkan Supabase</span>
+            </button>
+
+            <button type="button" onclick="syncLocalToSupabase()" id="btn-sync-supabase" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition shadow-md shadow-brand-600/20">
+              <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+              <span>Upload Data Lokal ke Supabase</span>
+            </button>
+
+            <button type="button" onclick="pullFromSupabase(true)" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              <span>Tarik Data Terbaru</span>
+            </button>
+
+            <button type="button" onclick="disconnectSupabase()" class="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition ml-auto">
+              <i data-lucide="unplug" class="w-3.5 h-3.5"></i>
+              <span>Putuskan Koneksi</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- SQL Query Editor untuk Supabase -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                <i data-lucide="database" class="w-5 h-5 text-brand-600"></i>
+                <span>SQL Query Setup Tabel Supabase (PostgreSQL)</span>
+              </h3>
+              <p class="text-xs text-slate-500">Salin query di bawah ini, lalu jalankan di menu <b>SQL Editor</b> pada dashboard Supabase Anda.</p>
+            </div>
+            <button type="button" onclick="copySupabaseSql()" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-emerald-400 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition self-start sm:self-center">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Salin Query SQL</span>
+            </button>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <textarea readonly id="export-sql-code" rows="16" class="w-full font-mono text-xs p-4 bg-slate-900 text-emerald-400 rounded-xl border border-slate-800 leading-relaxed"></textarea>
+            </div>
+
+            <details class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <summary class="text-xs font-semibold text-slate-700 cursor-pointer">Lihat Kode Lazarus Free Pascal (`UnitMain.pas`) - Opsional</summary>
+              <textarea readonly id="export-pascal-code" rows="8" class="w-full font-mono text-xs p-3 mt-2 bg-slate-900 text-blue-300 rounded-xl border border-slate-800"></textarea>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 2. TAB DATA KARYAWAN ================= -->
+      <section id="tab-karyawan" class="tab-content hidden space-y-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
+          <div class="relative w-full md:w-72">
+            <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-slate-400"></i>
+            <input type="text" id="search-karyawan" onkeyup="renderKaryawanTable()" placeholder="Cari nama, gol, status..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </div>
+          <button onclick="openEmployeeModal()" class="w-full md:w-auto px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl flex items-center justify-center space-x-2 transition shadow-md shadow-brand-600/20">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            <span>Tambah Karyawan</span>
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm text-slate-600">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <th class="py-3.5 px-4">No</th>
+                  <th class="py-3.5 px-4">Kode Barcode</th>
+                  <th class="py-3.5 px-4">Nama Karyawan</th>
+                  <th class="py-3.5 px-4">L/P</th>
+                  <th class="py-3.5 px-4">Status</th>
+                  <th class="py-3.5 px-4">Golongan</th>
+                  <th class="py-3.5 px-4">Tarif / Jam</th>
+                  <th class="py-3.5 px-4">Uang Kehadiran</th>
+                  <th class="py-3.5 px-4 text-center">Kartu & Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbl-karyawan-body">
+                <!-- Content Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 3. TAB GOLONGAN GAJI ================= -->
+      <section id="tab-golongan" class="tab-content hidden space-y-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
+          <div class="relative w-full md:w-72">
+            <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-slate-400"></i>
+            <input type="text" id="search-golongan" onkeyup="renderGolonganTable()" placeholder="Cari golongan..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </div>
+          <button onclick="openGolonganModal()" class="w-full md:w-auto px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl flex items-center justify-center space-x-2 transition shadow-md shadow-brand-600/20">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Tambah Golongan Gaji</span>
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm text-slate-600">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <th class="py-3.5 px-4">No</th>
+                  <th class="py-3.5 px-4">Kode Golongan</th>
+                  <th class="py-3.5 px-4">Tarif Per Jam (Rp)</th>
+                  <th class="py-3.5 px-4">Uang Kehadiran Default (Rp)</th>
+                  <th class="py-3.5 px-4">Jumlah Karyawan</th>
+                  <th class="py-3.5 px-4 text-center">Aksi (Edit / Hapus)</th>
+                </tr>
+              </thead>
+              <tbody id="tbl-golongan-body">
+                <!-- Content Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 4. TAB INPUT ABSENSI ================= -->
+      <section id="tab-absensi" class="tab-content space-y-6">
+        <div class="max-w-3xl mx-auto space-y-6">
+          
+          <!-- Form Absensi Utama (Fokus Scan Barcode) -->
+          <div id="kiosk-scanner-card" class="bg-white p-5 md:p-7 rounded-3xl border-2 border-brand-200 shadow-lg space-y-5">
+            <div class="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3.5 gap-2">
+              <h3 class="font-extrabold text-slate-900 text-lg md:text-xl flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shadow-brand-600/30">
+                  <i data-lucide="scan-barcode" class="w-5 h-5"></i>
+                </span>
+                <span>Terminal Scan Barcode</span>
+              </h3>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="toggleKioskFocusMode()" id="btn-kiosk-mode" title="Sembunyikan riwayat & fokus penuh ke scan" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border border-slate-200">
+                  <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                  <span id="kiosk-mode-label">Mode Fokus Penuh</span>
+                </button>
+                <span id="live-clock-badge" class="px-3 py-1.5 bg-slate-900 text-emerald-400 font-mono text-sm font-extrabold rounded-xl shadow-inner">00:00:00</span>
+              </div>
+            </div>
+
+            <!-- Panel Scan Barcode Cepat -->
+            <div class="bg-gradient-to-br from-brand-50 via-blue-50 to-indigo-50 border-2 border-brand-300 rounded-2xl p-5 md:p-6 space-y-4 shadow-inner">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="barcode-scan-input" class="text-xs md:text-sm font-extrabold text-brand-900 uppercase tracking-wide flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                  <span>Siap Memindai Kartu Karyawan</span>
+                </label>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="toggleCameraScanner()" id="btn-toggle-camera" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                    <i data-lucide="camera" class="w-4 h-4"></i>
+                    <span>Kamera HP</span>
+                  </button>
+                  <button type="button" onclick="focusBarcodeScanner()" class="px-3 py-1.5 bg-white hover:bg-brand-100 text-brand-700 border border-brand-200 rounded-xl text-xs font-bold transition">Kunci Kursor</button>
+                </div>
+              </div>
+
+              <!-- Pilihan Kondisi Manual Shift Scan -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-slate-600 uppercase">Kondisi Scan Saat Ini:</span>
+                  <span id="active-scan-mode-badge" class="text-[11px] font-extrabold text-brand-700 bg-white px-2 py-0.5 rounded-md border border-brand-200">Mode: Otomatis (Smart)</span>
+                </div>
+                <div class="grid grid-cols-5 gap-1.5" id="scan-condition-buttons">
+                  <button type="button" onclick="setScanCondition('AUTO')" data-cond="AUTO" class="scan-cond-btn py-2 px-1 rounded-xl text-[11px] font-extrabold bg-brand-600 text-white shadow-sm border border-brand-600 transition text-center">
+                    Otomatis
+                  </button>
+                  <button type="button" onclick="setScanCondition('M1')" data-cond="M1" class="scan-cond-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-white hover:bg-brand-50 text-slate-700 border border-slate-200 transition text-center">
+                    Masuk 1
+                  </button>
+                  <button type="button" onclick="setScanCondition('IST')" data-cond="IST" class="scan-cond-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-white hover:bg-brand-50 text-slate-700 border border-slate-200 transition text-center">
+                    Istirahat
+                  </button>
+                  <button type="button" onclick="setScanCondition('M2')" data-cond="M2" class="scan-cond-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-white hover:bg-brand-50 text-slate-700 border border-slate-200 transition text-center">
+                    Masuk 2
+                  </button>
+                  <button type="button" onclick="setScanCondition('PLG')" data-cond="PLG" class="scan-cond-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-white hover:bg-brand-50 text-slate-700 border border-slate-200 transition text-center">
+                    Pulang
+                  </button>
+                </div>
+              </div>
+
+              <!-- Area Kamera Scanner Android / Webcam -->
+              <div id="camera-scanner-wrapper" class="hidden space-y-2 bg-slate-900 p-3 rounded-2xl border border-slate-700">
+                <div id="android-barcode-reader" class="w-full overflow-hidden rounded-xl"></div>
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 px-1">
+                  <span>Arahkan garis merah tepat ke barcode kartu</span>
+                  <div class="flex items-center gap-3">
+                    <label class="cursor-pointer text-emerald-400 font-bold hover:underline flex items-center gap-1">
+                      <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                      <span>Scan dari Foto</span>
+                      <input type="file" accept="image/*" capture="environment" onchange="scanBarcodeFromImageFile(event)" class="hidden">
+                    </label>
+                    <button type="button" onclick="stopCameraScanner()" class="text-red-400 font-bold hover:underline">Tutup Kamera</button>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="relative">
+                <input type="text" id="barcode-scan-input" autofocus oninput="handleBarcodeAutoInput()" onkeydown="handleBarcodeKeydown(event)" placeholder="SCAN KARTU SEKARANG (KRY-0001)..." autocomplete="off" class="w-full bg-white border-2 border-brand-500 rounded-2xl pl-4 pr-24 py-4 text-base md:text-xl font-mono font-extrabold text-slate-900 tracking-wider focus:ring-4 focus:ring-brand-500/25 focus:border-brand-600 focus:outline-none uppercase shadow-sm">
+                <button type="button" onclick="processBarcodeScan()" class="absolute right-2 top-2 bottom-2 px-5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-extrabold rounded-xl transition shadow-md">
+                  SCAN
+                </button>
+              </div>
+
+              <div id="scan-status-box" class="bg-white border border-brand-200 rounded-2xl p-3.5 text-xs md:text-sm text-slate-700 flex items-start gap-3 shadow-xs">
+                <i data-lucide="info" class="w-5 h-5 text-brand-600 flex-shrink-0 mt-0.5"></i>
+                <div>
+                  <p class="font-bold text-slate-800">Sistem Smart-Shift Otomatis:</p>
+                  <p class="text-xs text-slate-500 mt-0.5">Scan ke-1: <b>Masuk 1</b> • Scan ke-2: <b>Istirahat</b> • Scan ke-3: <b>Masuk 2</b> • Scan ke-4: <b>Pulang</b></p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Toggle Form Manual / Koreksi -->
+            <div class="pt-1">
+              <button type="button" onclick="toggleManualAbsensiForm()" class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center justify-between transition">
+                <span class="flex items-center gap-1.5">
+                  <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                  <span>Input Manual / Koreksi Jam & Kasbon</span>
+                </span>
+                <i data-lucide="chevron-down" id="manual-form-chevron" class="w-4 h-4 transition-transform"></i>
+              </button>
+            </div>
+
+            <form id="form-absensi" onsubmit="handleSaveAbsensi(event); return false;" class="space-y-3 hidden pt-2 border-t border-slate-100">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Pilih Karyawan</label>
+                <select id="abs-karyawan" onchange="autoFillTarif()" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                  <!-- JS Populate -->
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tanggal</label>
+                <input type="date" id="abs-tanggal" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+              </div>
+
+              <!-- Input Jam 4 Sekat (Masuk 1, Istirahat, Masuk 2, Pulang) -->
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jam Masuk 1</label>
+                  <input type="time" id="abs-m1" value="06:30" onchange="calculateAbsensiShift()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-1.5 text-xs focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jam Istirahat</label>
+                  <input type="time" id="abs-ist" value="14:00" onchange="calculateAbsensiShift()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-1.5 text-xs focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jam Masuk 2</label>
+                  <input type="time" id="abs-m2" value="16:00" onchange="calculateAbsensiShift()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-1.5 text-xs focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jam Pulang</label>
+                  <input type="time" id="abs-plg" value="21:00" onchange="calculateAbsensiShift()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-1.5 text-xs focus:ring-2 focus:ring-brand-500">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kasbon (Rp)</label>
+                <input type="number" id="abs-kasbon" value="0" step="1000" min="0" oninput="calculateAbsensiShift()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500">
+              </div>
+
+              <!-- Preview Calculation -->
+              <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1 text-xs font-mono">
+                <div class="flex justify-between">
+                  <span class="text-slate-500">Total Jam Efektif:</span>
+                  <span id="prev-jam" class="font-bold text-slate-800">12.50 Jam</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-500">Gaji Kotor Harian:</span>
+                  <span id="prev-gaji-kotor" class="font-bold text-slate-800">Rp 0</span>
+                </div>
+                <div class="flex justify-between pt-1 border-t border-slate-200 text-brand-600">
+                  <span class="font-bold">Estimasi Net Harian:</span>
+                  <span id="prev-net" class="font-bold">Rp 0</span>
+                </div>
+              </div>
+
+              <button type="button" onclick="handleSaveAbsensi(event)" id="btn-save-absensi" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl transition shadow-md shadow-brand-600/20 flex items-center justify-center space-x-2 cursor-pointer">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                <span>Simpan Absensi Manual</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Log Absensi Tabel -->
+          <div id="absensi-history-card" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h3 class="font-bold text-slate-800 text-base">Riwayat Absensi Terdaftar</h3>
+              <div class="flex items-center space-x-2">
+                <input type="text" id="search-absensi" onkeyup="renderAbsensiTable()" placeholder="Cari tanggal / nama..." class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <button type="button" onclick="deleteAllAbsensi()" title="Hapus Semua Riwayat Absensi" class="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <span>Hapus Semua</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs text-slate-600">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 font-semibold text-slate-500 uppercase">
+                    <th class="py-2.5 px-3">Tanggal</th>
+                    <th class="py-2.5 px-3">Nama Karyawan</th>
+                    <th class="py-2.5 px-3">Masuk 1 - Istirahat</th>
+                    <th class="py-2.5 px-3">Masuk 2 - Pulang</th>
+                    <th class="py-2.5 px-3 text-center">Durasi Total</th>
+                    <th class="py-2.5 px-3">Kasbon</th>
+                    <th class="py-2.5 px-3">Gaji Bersih</th>
+                    <th class="py-2.5 px-3 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbl-absensi-body">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ================= 5. TAB REKAP & SLIP GAJI ================= -->
+      <section id="tab-rekap" class="tab-content hidden space-y-6">
+        
+        <!-- Table Rekapitulasi Gaji -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-800 text-base">Rekapitulasi Gaji Karyawan</h3>
+              <p class="text-xs text-slate-500">Perhitungan Total Jam Kerja, Kasbon & Uang Kehadiran</p>
+            </div>
+            <input type="text" id="search-rekap" onkeyup="renderRekapTable()" placeholder="Filter nama / golongan..." class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm text-slate-600">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <th class="py-3 px-4">No</th>
+                  <th class="py-3 px-4">Nama Karyawan</th>
+                  <th class="py-3 px-4">Golongan</th>
+                  <th class="py-3 px-4 text-right">Gaji Kotor (Rp)</th>
+                  <th class="py-3 px-4 text-center">Total Jam</th>
+                  <th class="py-3 px-4 text-right">Kasbon (Rp)</th>
+                  <th class="py-3 px-4 text-right">Uang Kehadiran (Rp)</th>
+                  <th class="py-3 px-4 text-right font-bold text-slate-800">Total Net (Rp)</th>
+                  <th class="py-3 px-4 text-center no-print">Cetak Slip</th>
+                </tr>
+              </thead>
+              <tbody id="tbl-rekap-body">
+                <!-- JS Populated -->
+              </tbody>
+              <tfoot id="tbl-rekap-foot" class="bg-slate-50 font-bold text-slate-800 border-t-2 border-slate-300">
+                <!-- Totals Populated -->
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- Section Generator Slip Gaji (Kartu Gaji) -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-4 gap-3">
+            <div>
+              <h3 class="font-bold text-slate-800 text-base">Kartu Gaji / Slip Gaji Karyawan</h3>
+              <p class="text-xs text-slate-500">Pilih karyawan untuk menampilkan format slip penggajian siap cetak</p>
+            </div>
+
+            <div class="flex items-center space-x-2">
+              <select id="slip-select-karyawan" onchange="renderPayslipCard()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs focus:ring-2 focus:ring-brand-500">
+                <!-- Populated -->
+              </select>
+              <button onclick="printPayslipDirect()" class="px-3.5 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition">
+                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                <span>Cetak Slip PDF</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Printable Area Slip Gaji -->
+          <div id="print-area" class="p-4">
+            <div id="payslip-card-container" class="max-w-xl mx-auto bg-white border-2 border-slate-900 rounded-2xl p-6 space-y-4 shadow-md">
+              <!-- Rendered Dynamically -->
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+    </div>
+  </main>
+
+  <!-- MODAL: Tambah / Edit Karyawan -->
+  <div id="modal-karyawan" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 id="modal-emp-title" class="font-bold text-slate-800 text-base">Tambah Karyawan Baru</h3>
+        <button onclick="closeEmployeeModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="employee-form" onsubmit="handleSaveEmployee(event)" class="space-y-3">
+        <input type="hidden" id="emp-id">
+        
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kode Barcode Karyawan</label>
+          <div class="flex space-x-2">
+            <input type="text" id="emp-barcode" required placeholder="KRY-0001" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono font-bold uppercase focus:ring-2 focus:ring-brand-500">
+            <button type="button" onclick="generateNewEmployeeBarcode()" title="Buat Kode Barcode Otomatis" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1 whitespace-nowrap">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Auto</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nama Karyawan</label>
+          <input type="text" id="emp-nama" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jenis Kelamin</label>
+            <select id="emp-jk" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500">
+              <option value="LAKI-LAKI">LAKI-LAKI</option>
+              <option value="PEREMPUAN">PEREMPUAN</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Status Pernikahan</label>
+            <select id="emp-status" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500">
+              <option value="NIKAH">NIKAH</option>
+              <option value="BELUM">BELUM</option>
+              <option value="PERJAKA">PERJAKA</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Golongan Gaji</label>
+            <select id="emp-golongan" onchange="autoFillTarif()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500">
+              <!-- Populate Dynamic Options -->
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tarif Per Jam (Rp)</label>
+            <input type="number" id="emp-rate" required min="1000" step="500" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Uang Kehadiran (Rp)</label>
+          <input type="number" id="emp-tunjangan" required min="0" step="500" value="3000" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500">
+        </div>
+
+        <div class="flex justify-end space-x-3 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeEmployeeModal()" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+          <button type="submit" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-semibold shadow-md shadow-brand-600/20">Simpan Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Tambah / Edit Golongan -->
+  <div id="modal-golongan" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 id="modal-gol-title" class="font-bold text-slate-800 text-base">Tambah Golongan Gaji Baru</h3>
+        <button onclick="closeGolonganModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="golongan-form" onsubmit="handleSaveGolongan(event)" class="space-y-3">
+        <input type="hidden" id="gol-id">
+        
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kode Golongan</label>
+          <input type="text" id="gol-kode" placeholder="Misal: A, B, C, D..." required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none uppercase">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nilai Tarif Gaji / Jam (Rp)</label>
+          <input type="number" id="gol-rate" placeholder="3000" required min="500" step="500" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Default Uang Kehadiran (Rp)</label>
+          <input type="number" id="gol-tunjangan" placeholder="3000" required min="0" step="500" value="3000" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+        </div>
+
+        <div class="flex justify-end space-x-3 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeGolonganModal()" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+          <button type="submit" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-semibold shadow-md shadow-brand-600/20">Simpan Golongan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Lihat & Cetak Kartu Barcode Karyawan -->
+  <div id="modal-barcode-card" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+          <i data-lucide="id-card" class="w-5 h-5 text-brand-600"></i>
+          <span>Kartu ID Barcode Karyawan</span>
+        </h3>
+        <button onclick="closeBarcodeCardModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <!-- Area Kartu Cetak -->
+      <div id="idcard-print-area" class="bg-gradient-to-b from-slate-900 to-slate-800 text-white rounded-2xl p-5 border-2 border-slate-900 shadow-lg text-center space-y-3">
+        <div class="border-b border-slate-700 pb-2">
+          <p class="text-[10px] tracking-widest uppercase text-brand-400 font-bold">KARTU ABSENSI KARYAWAN</p>
+          <h4 class="font-extrabold text-base tracking-wide">PERUSAHAAN FIRDAUS</h4>
+        </div>
+
+        <div class="py-1">
+          <p id="card-emp-nama" class="text-lg font-extrabold tracking-wide text-white uppercase">NAMA KARYAWAN</p>
+          <p id="card-emp-info" class="text-xs text-slate-300 mt-0.5">Golongan A • LAKI-LAKI</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-3 flex flex-col items-center justify-center">
+          <svg id="barcode-svg-render" class="max-w-full h-16"></svg>
+        </div>
+
+        <p class="text-[10px] text-slate-400">Scan kartu ini saat Masuk, Istirahat, dan Pulang</p>
+      </div>
+
+      <div class="flex justify-end space-x-2 pt-2">
+        <button type="button" onclick="closeBarcodeCardModal()" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50">Tutup</button>
+        <button type="button" onclick="printEmployeeIdCard()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-semibold shadow-md shadow-brand-600/20 flex items-center gap-1.5">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>Cetak Kartu ID</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Edit Kasbon / Koreksi Cepat Absensi -->
+  <div id="modal-edit-absensi" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 class="font-bold text-slate-800 text-base">Koreksi Jam & Kasbon Absensi</h3>
+        <button onclick="closeEditAbsensiModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form onsubmit="handleUpdateAbsensi(event)" class="space-y-3">
+        <input type="hidden" id="edit-abs-id">
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+          <p class="font-bold text-slate-800" id="edit-abs-emp-name">-</p>
+          <p class="text-slate-500 font-mono" id="edit-abs-date">-</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jam Masuk 1</label>
+            <input type="time" id="edit-abs-m1" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jam Istirahat</label>
+            <input type="time" id="edit-abs-ist" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jam Masuk 2</label>
+            <input type="time" id="edit-abs-m2" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jam Pulang</label>
+            <input type="time" id="edit-abs-plg" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kasbon (Rp)</label>
+          <input type="number" id="edit-abs-kasbon" min="0" step="1000" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm">
+        </div>
+
+        <div class="flex justify-end space-x-3 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeEditAbsensiModal()" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+          <button type="submit" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-semibold shadow-md shadow-brand-600/20">Simpan Koreksi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="modal-confirm" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-start space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center flex-shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 text-sm" id="confirm-title">Konfirmasi Tindakan</h4>
+          <p class="text-xs text-slate-600 mt-1 whitespace-pre-line" id="confirm-message">Apakah Anda yakin?</p>
+        </div>
+      </div>
+      <div class="flex justify-end space-x-2 pt-2 border-t border-slate-100">
+        <button type="button" id="confirm-btn-cancel" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+        <button type="button" id="confirm-btn-ok" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-semibold shadow-md shadow-red-600/20">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript Logic -->
+  <script>
+    // Data Default Initial Karyawan & Golongan (Dilengkapi Kode Barcode)
+    const INITIAL_KARYAWAN = [
+      { id: 1, barcode: "KRY-0001", nama: "MUBIN", jk: "LAKI-LAKI", status: "NIKAH", gol: "A", rate: 3000, tunjDefault: 3000 },
+      { id: 2, barcode: "KRY-0002", nama: "DALIKA", jk: "PEREMPUAN", status: "NIKAH", gol: "B", rate: 4000, tunjDefault: 3000 },
+      { id: 3, barcode: "KRY-0003", nama: "SHERLI", jk: "PEREMPUAN", status: "BELUM", gol: "A", rate: 3000, tunjDefault: 3000 },
+      { id: 4, barcode: "KRY-0004", nama: "UJIK", jk: "LAKI-LAKI", status: "NIKAH", gol: "C", rate: 5000, tunjDefault: 3000 },
+      { id: 5, barcode: "KRY-0005", nama: "RIJATIN", jk: "PEREMPUAN", status: "NIKAH", gol: "D", rate: 6000, tunjDefault: 3000 },
+      { id: 6, barcode: "KRY-0006", nama: "TONI", jk: "LAKI-LAKI", status: "PERJAKA", gol: "E", rate: 7500, tunjDefault: 3000 },
+      { id: 7, barcode: "KRY-0007", nama: "GIGI", jk: "LAKI-LAKI", status: "PERJAKA", gol: "A", rate: 3000, tunjDefault: 3000 },
+      { id: 8, barcode: "KRY-0008", nama: "SUDI", jk: "LAKI-LAKI", status: "NIKAH", gol: "G", rate: 11000, tunjDefault: 3000 },
+      { id: 9, barcode: "KRY-0009", nama: "DIRBA", jk: "LAKI-LAKI", status: "NIKAH", gol: "B", rate: 4000, tunjDefault: 3000 },
+      { id: 10, barcode: "KRY-0010", nama: "ANJAR", jk: "LAKI-LAKI", status: "NIKAH", gol: "A", rate: 3000, tunjDefault: 3000 }
+    ];
+
+    const INITIAL_GOLONGAN = [
+      { id: 1, kode: "A", rate: 3000, tunjDefault: 3000 },
+      { id: 2, kode: "B", rate: 4000, tunjDefault: 3000 },
+      { id: 3, kode: "C", rate: 5000, tunjDefault: 3000 },
+      { id: 4, kode: "D", rate: 6000, tunjDefault: 3000 },
+      { id: 5, kode: "E", rate: 7500, tunjDefault: 3000 },
+      { id: 6, kode: "F", rate: 9000, tunjDefault: 3000 },
+      { id: 7, kode: "G", rate: 11000, tunjDefault: 3000 }
+    ];
+
+    const INITIAL_ABSENSI = [
+      { id: 1, idKaryawan: 1, tanggal: "2026-03-15", m1: "07:34", ist: "14:00", m2: "16:00", plg: "21:00", jam: 11.43, kasbon: 0, net: 34290 },
+      { id: 2, idKaryawan: 2, tanggal: "2026-03-15", m1: "06:30", ist: "14:00", m2: "16:00", plg: "21:00", jam: 12.50, kasbon: 20000, net: 30000 },
+      { id: 3, idKaryawan: 3, tanggal: "2026-03-15", m1: "06:30", ist: "14:00", m2: "16:00", plg: "21:00", jam: 12.50, kasbon: 20000, net: 17500 },
+      { id: 4, idKaryawan: 4, tanggal: "2026-03-15", m1: "06:30", ist: "14:00", m2: "16:00", plg: "21:00", jam: 12.50, kasbon: 20000, net: 42500 },
+      { id: 5, idKaryawan: 5, tanggal: "2026-03-15", m1: "06:30", ist: "14:00", m2: "16:00", plg: "21:00", jam: 12.50, kasbon: 20000, net: 55000 },
+      { id: 6, idKaryawan: 6, tanggal: "2026-03-15", m1: "06:30", ist: "14:00", m2: "16:00", plg: "21:00", jam: 12.50, kasbon: 5000, net: 88750 },
+      { id: 7, idKaryawan: 7, tanggal: "2026-03-15", m1: "06:30", ist: "14:00", m2: "16:00", plg: "21:00", jam: 12.50, kasbon: 20000, net: 17500 },
+      { id: 8, idKaryawan: 8, tanggal: "2026-03-15", m1: "06:30", ist: "14:00", m2: "16:00", plg: "21:00", jam: 12.50, kasbon: 10000, net: 127500 },
+      { id: 9, idKaryawan: 9, tanggal: "2026-03-15", m1: "06:30", ist: "14:00", m2: "16:00", plg: "21:00", jam: 12.50, kasbon: 20000, net: 30000 },
+      { id: 10, idKaryawan: 10, tanggal: "2026-03-15", m1: "06:30", ist: "14:00", m2: "16:00", plg: "21:00", jam: 12.50, kasbon: 20000, net: 17500 }
+    ];
+
+    // Global State
+    let karyawanList = [];
+    let golonganList = [];
+    let absensiList = [];
+    let chartGajiObj = null;
+    let chartGolObj = null;
+    let supabaseClient = null;
+    let isSupabaseConnected = false;
+    let html5QrScanner = null;
+    let isCameraScanning = false;
+    let lastScannedCode = '';
+    let lastScannedTime = 0;
+    let autoScanDebounceTimer = null;
+    let selectedScanCondition = 'AUTO';
+
+    const DEFAULT_SUPABASE_URL = 'https://elvigfcpqugmhwtfioeu.supabase.co';
+    const DEFAULT_SUPABASE_KEY = 'sb_publishable_g3NVCsP3eFXquFoVDuOXMA_MO2l5r72';
+
+    // UI Helper: Toast & Confirm Dialog (Pengganti alert() & confirm())
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-slate-900 text-emerald-400 border-emerald-500/40',
+        error: 'bg-red-950 text-red-200 border-red-500/40',
+        info: 'bg-slate-900 text-blue-300 border-blue-500/40'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold flex items-center gap-2 transition-all transform translate-y-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    function showConfirmDialog(message, onConfirm, title = 'Konfirmasi') {
+      const modal = document.getElementById('modal-confirm');
+      document.getElementById('confirm-title').innerText = title;
+      document.getElementById('confirm-message').innerText = message;
+      modal.classList.remove('hidden');
+
+      const btnOk = document.getElementById('confirm-btn-ok');
+      const btnCancel = document.getElementById('confirm-btn-cancel');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        btnOk.onclick = null;
+        btnCancel.onclick = null;
+      };
+
+      btnCancel.onclick = cleanup;
+      btnOk.onclick = () => {
+        cleanup();
+        onConfirm();
+      };
+    }
+
+    // Supabase Initialization & Sync Helpers
+    function buildSupabaseHeaders(key) {
+      const base = {
+        'apikey': key,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=representation'
+      };
+      // Key format baru sb_publishable_ bukan JWT, jangan kirim Authorization Bearer agar tidak ditolak PostgREST
+      if (key && key.startsWith('eyJ')) {
+        base['Authorization'] = `Bearer ${key}`;
+      }
+      return base;
+    }
+
+    function createSupabaseRestWrapper(url, key) {
+      const cleanUrl = url.replace(/\/$/, '');
+      const headers = buildSupabaseHeaders(key);
+
+      return {
+        from(table) {
+          return {
+            async select(cols = '*', opts = {}) {
+              let queryUrl = `${cleanUrl}/rest/v1/${table}?select=${encodeURIComponent(cols)}`;
+              if (opts.orderCol) {
+                queryUrl += `&order=${opts.orderCol}.${opts.ascending ? 'asc' : 'desc'}`;
+              }
+              if (opts.limit) {
+                queryUrl += `&limit=${opts.limit}`;
+              }
+              const res = await fetch(queryUrl, { method: 'GET', headers });
+              if (!res.ok) {
+                const errText = await res.text();
+                return { data: null, error: { message: `HTTP ${res.status} - ${errText}` } };
+              }
+              return { data: await res.json(), error: null };
+            },
+            async upsert(payload) {
+              const queryUrl = `${cleanUrl}/rest/v1/${table}`;
+              const upsertHeaders = { ...headers, 'Prefer': 'resolution=merge-duplicates,return=representation' };
+              const res = await fetch(queryUrl, {
+                method: 'POST',
+                headers: upsertHeaders,
+                body: JSON.stringify(payload)
+              });
+              if (!res.ok) {
+                const errText = await res.text();
+                return { data: null, error: { message: `HTTP ${res.status} - ${errText}` } };
+              }
+              return { data: await res.json(), error: null };
+            },
+            delete() {
+              return {
+                async eq(col, val) {
+                  const queryUrl = `${cleanUrl}/rest/v1/${table}?${col}=eq.${encodeURIComponent(val)}`;
+                  const res = await fetch(queryUrl, { method: 'DELETE', headers });
+                  return { error: res.ok ? null : { message: await res.text() } };
+                },
+                async neq(col, val) {
+                  const queryUrl = `${cleanUrl}/rest/v1/${table}?${col}=neq.${encodeURIComponent(val)}`;
+                  const res = await fetch(queryUrl, { method: 'DELETE', headers });
+                  return { error: res.ok ? null : { message: await res.text() } };
+                }
+              };
+            }
+          };
+        }
+      };
+    }
+
+    function setSupabaseErrorBox(msg) {
+      const box = document.getElementById('supabase-error-box');
+      if (!box) return;
+      if (msg) {
+        box.innerText = `Detail Respon Server: ${msg}`;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+        box.innerText = '';
+      }
+    }
+
+    async function initSupabaseFromStorage() {
+      let sbUrl = (localStorage.getItem('firdaus_sb_url') || '').trim();
+      let sbKey = (localStorage.getItem('firdaus_sb_key') || '').trim();
+      if (!sbUrl || !sbKey) {
+        sbUrl = DEFAULT_SUPABASE_URL;
+        sbKey = DEFAULT_SUPABASE_KEY;
+        localStorage.setItem('firdaus_sb_url', sbUrl);
+        localStorage.setItem('firdaus_sb_key', sbKey);
+      }
+
+      if (document.getElementById('sb-url')) document.getElementById('sb-url').value = sbUrl;
+      if (document.getElementById('sb-key')) document.getElementById('sb-key').value = sbKey;
+
+      const textEl = document.getElementById('supabase-status-text');
+      const dotEl = document.getElementById('supabase-status-dot');
+      if (textEl) textEl.innerText = 'Menghubungkan Cloud...';
+      if (dotEl) dotEl.className = 'w-2.5 h-2.5 rounded-full bg-blue-400 animate-ping';
+
+      try {
+        // Uji via REST wrapper dengan header khusus sb_publishable_
+        supabaseClient = createSupabaseRestWrapper(sbUrl, sbKey);
+        let { error } = await supabaseClient.from('tbl_golongan').select('id', { limit: 1 });
+
+        // Fallback ke SDK v2 jika diperlukan
+        if (error && window.supabase && window.supabase.createClient) {
+          const sdkClient = window.supabase.createClient(sbUrl, sbKey);
+          const sdkRes = await sdkClient.from('tbl_golongan').select('id').limit(1);
+          if (!sdkRes.error) {
+            supabaseClient = sdkClient;
+            error = null;
+          }
+        }
+
+        if (error) {
+          console.warn('Supabase connection error:', error.message);
+          setSupabaseErrorBox(error.message);
+          updateSupabaseStatusUI(false, 'Gagal Terhubung');
+          showToast(`Supabase: ${error.message}`, 'error');
+          return;
+        }
+
+        setSupabaseErrorBox('');
+        updateSupabaseStatusUI(true);
+        await pullFromSupabase(false);
+        showToast('Terhubung ke Supabase Cloud!', 'success');
+      } catch (err) {
+        console.error('Supabase init error:', err);
+        setSupabaseErrorBox(err.message || 'Network / CORS Error');
+        updateSupabaseStatusUI(false, 'Mode Lokal (Offline)');
+      }
+    }
+
+    function updateSupabaseStatusUI(connected, customLabel = '') {
+      isSupabaseConnected = connected;
+      const dot = document.getElementById('supabase-status-dot');
+      const text = document.getElementById('supabase-status-text');
+      const badge = document.getElementById('supabase-badge-detail');
+
+      if (connected) {
+        if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+        if (text) text.innerText = 'Supabase Cloud Aktif';
+        if (badge) {
+          badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+          badge.innerText = 'Terhubung ke Supabase Cloud';
+        }
+      } else {
+        if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        if (text) text.innerText = customLabel || 'Mode Lokal (Offline)';
+        if (badge) {
+          badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200';
+          badge.innerText = customLabel || 'Belum Terhubung (LocalStorage)';
+        }
+      }
+    }
+
+    async function saveAndConnectSupabase() {
+      const url = (document.getElementById('sb-url')?.value || '').trim();
+      const key = (document.getElementById('sb-key')?.value || '').trim();
+
+      if (!url || !key) {
+        showToast('Masukkan Supabase Project URL dan Anon/Publishable Key terlebih dahulu!', 'error');
+        return;
+      }
+
+      localStorage.setItem('firdaus_sb_url', url);
+      localStorage.setItem('firdaus_sb_key', key);
+
+      try {
+        supabaseClient = createSupabaseRestWrapper(url, key);
+        const { error } = await supabaseClient.from('tbl_golongan').select('id', { limit: 1 });
+        if (error) {
+          setSupabaseErrorBox(error.message);
+          updateSupabaseStatusUI(false, 'Gagal Terhubung');
+          showToast(`Gagal koneksi: ${error.message}`, 'error');
+          return;
+        }
+        setSupabaseErrorBox('');
+        updateSupabaseStatusUI(true);
+        showToast('Berhasil terhubung ke Supabase Cloud!', 'success');
+        await pullFromSupabase(true);
+      } catch (err) {
+        updateSupabaseStatusUI(false);
+        showToast('URL atau Key Supabase tidak valid.', 'error');
+      }
+    }
+
+    function disconnectSupabase() {
+      localStorage.removeItem('firdaus_sb_url');
+      localStorage.removeItem('firdaus_sb_key');
+      supabaseClient = null;
+      if (document.getElementById('sb-url')) document.getElementById('sb-url').value = '';
+      if (document.getElementById('sb-key')) document.getElementById('sb-key').value = '';
+      updateSupabaseStatusUI(false);
+      showToast('Koneksi Supabase diputuskan. Beralih ke penyimpanan lokal.', 'info');
+    }
+
+    async function pullFromSupabase(notify = false) {
+      if (!isSupabaseConnected || !supabaseClient) return;
+      try {
+        const [resGol, resEmp, resAbs] = await Promise.all([
+          supabaseClient.from('tbl_golongan').select('*', { orderCol: 'id', ascending: true }),
+          supabaseClient.from('tbl_karyawan').select('*', { orderCol: 'id', ascending: true }),
+          supabaseClient.from('tbl_absensi').select('*', { orderCol: 'id', ascending: false })
+        ]);
+
+        if (resGol.error || resEmp.error || resAbs.error) {
+          if (notify) showToast('Gagal menarik data dari Supabase. Cek tabel SQL Anda.', 'error');
+          return;
+        }
+
+        if (resGol.data && resGol.data.length > 0) {
+          golonganList = resGol.data.map(g => ({
+            id: g.id,
+            kode: g.kode,
+            rate: parseFloat(g.rate) || 0,
+            tunjDefault: parseFloat(g.tunj_default) || 3000
+          }));
+          saveGolonganToStorage();
+        }
+
+        if (resEmp.data && resEmp.data.length > 0) {
+          karyawanList = resEmp.data.map(e => ({
+            id: e.id,
+            barcode: e.barcode || formatBarcodeId(e.id),
+            nama: e.nama,
+            jk: e.jk,
+            status: e.status,
+            gol: e.gol,
+            rate: parseFloat(e.rate) || 0,
+            tunjDefault: parseFloat(e.tunj_default) || 3000
+          }));
+          saveKaryawanToStorage();
+        }
+
+        if (resAbs.data) {
+          absensiList = resAbs.data.map(a => ({
+            id: a.id,
+            idKaryawan: a.id_karyawan,
+            tanggal: a.tanggal,
+            m1: a.m1 || '',
+            ist: a.ist || '',
+            m2: a.m2 || '',
+            plg: a.plg || '',
+            jam: parseFloat(a.jam) || 0,
+            kasbon: parseFloat(a.kasbon) || 0,
+            net: parseFloat(a.net) || 0
+          }));
+          saveAbsensiToStorage();
+        }
+
+        renderAll();
+        if (notify) showToast('Data berhasil disinkronkan dari Supabase!', 'success');
+      } catch (err) {
+        console.error('Pull Supabase error:', err);
+      }
+    }
+
+    async function syncLocalToSupabase() {
+      if (!isSupabaseConnected || !supabaseClient) {
+        showToast('Hubungkan Supabase terlebih dahulu!', 'error');
+        return;
+      }
+      try {
+        showToast('Sedang mengunggah data ke Supabase...', 'info');
+        if (golonganList.length > 0) {
+          const golPayload = golonganList.map(g => ({
+            id: g.id,
+            kode: g.kode,
+            rate: g.rate,
+            tunj_default: g.tunjDefault || 3000
+          }));
+          const { error: e1 } = await supabaseClient.from('tbl_golongan').upsert(golPayload);
+          if (e1) throw e1;
+        }
+
+        if (karyawanList.length > 0) {
+          const empPayload = karyawanList.map(e => ({
+            id: e.id,
+            barcode: e.barcode || formatBarcodeId(e.id),
+            nama: e.nama,
+            jk: e.jk,
+            status: e.status,
+            gol: e.gol,
+            rate: e.rate,
+            tunj_default: e.tunjDefault || 3000
+          }));
+          const { error: e2 } = await supabaseClient.from('tbl_karyawan').upsert(empPayload);
+          if (e2) throw e2;
+        }
+
+        if (absensiList.length > 0) {
+          const absPayload = absensiList.map(a => ({
+            id: a.id,
+            id_karyawan: a.idKaryawan,
+            tanggal: a.tanggal,
+            m1: a.m1 || '',
+            ist: a.ist || '',
+            m2: a.m2 || '',
+            plg: a.plg || '',
+            jam: a.jam || 0,
+            kasbon: a.kasbon || 0,
+            net: a.net || 0
+          }));
+          const { error: e3 } = await supabaseClient.from('tbl_absensi').upsert(absPayload);
+          if (e3) throw e3;
+        }
+
+        showToast('Seluruh data lokal berhasil diunggah ke Supabase Cloud!', 'success');
+      } catch (err) {
+        showToast(`Gagal upload ke Supabase: ${err.message}`, 'error');
+      }
+    }
+
+    // Cloud Sync Single Record Helpers
+    async function sbUpsertGolongan(g) {
+      if (!isSupabaseConnected || !supabaseClient) return;
+      await supabaseClient.from('tbl_golongan').upsert({
+        id: g.id, kode: g.kode, rate: g.rate, tunj_default: g.tunjDefault || 3000
+      });
+    }
+
+    async function sbDeleteGolongan(id) {
+      if (!isSupabaseConnected || !supabaseClient) return;
+      await supabaseClient.from('tbl_golongan').delete().eq('id', id);
+    }
+
+    async function sbUpsertKaryawan(emp) {
+      if (!isSupabaseConnected || !supabaseClient) return;
+      await supabaseClient.from('tbl_karyawan').upsert({
+        id: emp.id, barcode: emp.barcode, nama: emp.nama, jk: emp.jk,
+        status: emp.status, gol: emp.gol, rate: emp.rate, tunj_default: emp.tunjDefault || 3000
+      });
+    }
+
+    async function sbDeleteKaryawan(id) {
+      if (!isSupabaseConnected || !supabaseClient) return;
+      await supabaseClient.from('tbl_absensi').delete().eq('id_karyawan', id);
+      await supabaseClient.from('tbl_karyawan').delete().eq('id', id);
+    }
+
+    async function sbUpsertAbsensi(a) {
+      if (!isSupabaseConnected || !supabaseClient) return;
+      await supabaseClient.from('tbl_absensi').upsert({
+        id: a.id, id_karyawan: a.idKaryawan, tanggal: a.tanggal,
+        m1: a.m1 || '', ist: a.ist || '', m2: a.m2 || '', plg: a.plg || '',
+        jam: a.jam || 0, kasbon: a.kasbon || 0, net: a.net || 0
+      });
+    }
+
+    async function sbDeleteAbsensi(id) {
+      if (!isSupabaseConnected || !supabaseClient) return;
+      await supabaseClient.from('tbl_absensi').delete().eq('id', id);
+    }
+
+    async function sbDeleteAllAbsensi() {
+      if (!isSupabaseConnected || !supabaseClient) return;
+      await supabaseClient.from('tbl_absensi').delete().neq('id', 0);
+    }
+
+    function copySupabaseSql() {
+      const textarea = document.getElementById('export-sql-code');
+      if (!textarea) return;
+      textarea.select();
+      textarea.setSelectionRange(0, 99999);
+      document.execCommand('copy');
+      showToast('Query SQL Supabase berhasil disalin ke clipboard!', 'success');
+    }
+
+    // Load Local Storage Data
+    function loadStoredData() {
+      const storedEmp = localStorage.getItem('firdaus_karyawan');
+      const storedGol = localStorage.getItem('firdaus_golongan');
+      const storedAbs = localStorage.getItem('firdaus_absensi');
+
+      karyawanList = storedEmp ? JSON.parse(storedEmp) : [...INITIAL_KARYAWAN];
+      // Pastikan karyawan lama yang belum punya barcode otomatis dibuatkan barcode
+      let barcodeUpdated = false;
+      karyawanList.forEach(emp => {
+        if (!emp.barcode) {
+          emp.barcode = formatBarcodeId(emp.id);
+          barcodeUpdated = true;
+        }
+      });
+      if (barcodeUpdated) saveKaryawanToStorage();
+
+      golonganList = storedGol ? JSON.parse(storedGol) : [...INITIAL_GOLONGAN];
+      absensiList = storedAbs ? JSON.parse(storedAbs) : [...INITIAL_ABSENSI];
+
+      const pStart = localStorage.getItem('firdaus_pstart') || "2026-03-15";
+      const pEnd = localStorage.getItem('firdaus_pend') || "2026-04-14";
+      document.getElementById('periode-start').value = pStart;
+      document.getElementById('periode-end').value = pEnd;
+      updatePeriodeSetting();
+    }
+
+    function formatBarcodeId(num) {
+      return `KRY-${String(num).padStart(4, '0')}`;
+    }
+
+    function saveKaryawanToStorage() { localStorage.setItem('firdaus_karyawan', JSON.stringify(karyawanList)); }
+    function saveGolonganToStorage() { localStorage.setItem('firdaus_golongan', JSON.stringify(golonganList)); }
+    function saveAbsensiToStorage() { localStorage.setItem('firdaus_absensi', JSON.stringify(absensiList)); }
+
+    // Toggle Drawer Sidebar di Android / Mobile
+    function toggleMobileSidebar(forceClose = false) {
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('mobile-sidebar-backdrop');
+      if (!sidebar || !backdrop) return;
+
+      if (forceClose) {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+        return;
+      }
+
+      const isClosed = sidebar.classList.contains('-translate-x-full');
+      if (isClosed) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    // Kamera Scanner untuk HP Android & Laptop Webcam
+    async function toggleCameraScanner() {
+      if (isCameraScanning) {
+        await stopCameraScanner();
+      } else {
+        await startCameraScanner();
+      }
+    }
+
+    async function startCameraScanner() {
+      const wrapper = document.getElementById('camera-scanner-wrapper');
+      const btn = document.getElementById('btn-toggle-camera');
+      if (!wrapper || !window.Html5Qrcode) {
+        showToast('Library kamera belum siap. Pastikan koneksi internet aktif.', 'error');
+        return;
+      }
+
+      wrapper.classList.remove('hidden');
+      try {
+        if (!html5QrScanner) {
+          html5QrScanner = new Html5Qrcode("android-barcode-reader");
+        }
+        isCameraScanning = true;
+        if (btn) {
+          btn.classList.replace('bg-emerald-600', 'bg-red-600');
+          btn.classList.replace('hover:bg-emerald-700', 'hover:bg-red-700');
+          btn.innerHTML = `<i data-lucide="camera-off" class="w-3.5 h-3.5"></i><span>Stop</span>`;
+          lucide.createIcons();
+        }
+
+        await html5QrScanner.start(
+          { facingMode: "environment" },
+          {
+            fps: 15,
+            qrbox: (viewfinderWidth, viewfinderHeight) => {
+              const w = Math.min(Math.floor(viewfinderWidth * 0.85), 320);
+              const h = Math.min(Math.floor(viewfinderHeight * 0.45), 140);
+              return { width: Math.max(w, 200), height: Math.max(h, 90) };
+            },
+            aspectRatio: 1.5,
+            experimentalFeatures: {
+              useBarCodeDetectorIfSupported: true
+            }
+          },
+          (decodedText) => {
+            const now = Date.now();
+            const cleanCode = decodedText.replace(/[\r\n\t\s]+/g, '').toUpperCase();
+            // Cegah double scan dalam jeda 3 detik untuk kartu yang sama
+            if (cleanCode === lastScannedCode && (now - lastScannedTime) < 3000) {
+              return;
+            }
+            lastScannedCode = cleanCode;
+            lastScannedTime = now;
+
+            const input = document.getElementById('barcode-scan-input');
+            if (input) input.value = cleanCode;
+            processBarcodeScan();
+          },
+          () => {}
+        );
+      } catch (err) {
+        isCameraScanning = false;
+        wrapper.classList.add('hidden');
+        showToast('Izin kamera ditolak atau kamera tidak ditemukan. Coba fitur "Scan dari Foto".', 'error');
+      }
+    }
+
+    async function scanBarcodeFromImageFile(event) {
+      const file = event.target.files?.[0];
+      if (!file || !window.Html5Qrcode) return;
+      try {
+        if (!html5QrScanner) {
+          html5QrScanner = new Html5Qrcode("android-barcode-reader");
+        }
+        if (isCameraScanning) {
+          await stopCameraScanner();
+        }
+        const decodedText = await html5QrScanner.scanFile(file, true);
+        const cleanCode = decodedText.replace(/[\r\n\t\s]+/g, '').toUpperCase();
+        const input = document.getElementById('barcode-scan-input');
+        if (input) input.value = cleanCode;
+        processBarcodeScan();
+      } catch (err) {
+        playBeep(false);
+        speakFeedback('Coba lagi');
+        showToast('Barcode pada foto tidak terbaca. Pastikan foto tajam dan terang.', 'error');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    async function stopCameraScanner() {
+      const wrapper = document.getElementById('camera-scanner-wrapper');
+      const btn = document.getElementById('btn-toggle-camera');
+      if (html5QrScanner && isCameraScanning) {
+        try {
+          await html5QrScanner.stop();
+        } catch (e) {}
+      }
+      isCameraScanning = false;
+      if (wrapper) wrapper.classList.add('hidden');
+      if (btn) {
+        btn.classList.replace('bg-red-600', 'bg-emerald-600');
+        btn.classList.replace('hover:bg-red-700', 'hover:bg-emerald-700');
+        btn.innerHTML = `<i data-lucide="camera" class="w-3.5 h-3.5"></i><span>Kamera HP</span>`;
+        lucide.createIcons();
+      }
+    }
+
+    // Navigation Switcher
+    function switchTab(tabName) {
+      toggleMobileSidebar(true);
+      if (tabName !== 'absensi' && isCameraScanning) {
+        stopCameraScanner();
+      }
+
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('bg-brand-600', 'text-white', 'shadow-md', 'shadow-brand-600/20');
+        btn.classList.add('text-slate-400', 'hover:bg-slate-800', 'hover:text-slate-200');
+      });
+
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      const activeNav = document.getElementById(`nav-${tabName}`);
+      activeNav.classList.add('bg-brand-600', 'text-white', 'shadow-md', 'shadow-brand-600/20');
+      activeNav.classList.remove('text-slate-400', 'hover:bg-slate-800', 'hover:text-slate-200');
+
+      const titles = {
+        'dashboard': 'Dashboard Penggajian',
+        'karyawan': 'Kelola Master Karyawan & Barcode',
+        'golongan': 'Kelola Master Golongan Gaji',
+        'absensi': 'Input Absensi Scan Barcode',
+        'rekap': 'Rekapitulasi & Slip Gaji Karyawan',
+        'exporter': 'Exporter Database SQLite3 & Code Lazarus'
+      };
+      document.getElementById('header-title').innerText = titles[tabName] || 'Dashboard';
+
+      renderAll();
+
+      if (tabName === 'absensi') {
+        setTimeout(() => focusBarcodeScanner(), 100);
+      }
+    }
+
+    function focusBarcodeScanner() {
+      const input = document.getElementById('barcode-scan-input');
+      if (input) input.focus();
+    }
+
+    let isKioskFocus = false;
+    function toggleKioskFocusMode() {
+      isKioskFocus = !isKioskFocus;
+      const historyCard = document.getElementById('absensi-history-card');
+      const label = document.getElementById('kiosk-mode-label');
+      const btn = document.getElementById('btn-kiosk-mode');
+
+      if (historyCard) {
+        historyCard.classList.toggle('hidden', isKioskFocus);
+      }
+      if (label) {
+        label.innerText = isKioskFocus ? 'Tampilkan Riwayat' : 'Mode Fokus Penuh';
+      }
+      if (btn) {
+        btn.classList.toggle('bg-brand-600', isKioskFocus);
+        btn.classList.toggle('text-white', isKioskFocus);
+        btn.classList.toggle('bg-slate-100', !isKioskFocus);
+        btn.classList.toggle('text-slate-700', !isKioskFocus);
+      }
+      focusBarcodeScanner();
+    }
+
+    function setupAutoFocusKeeper() {
+      document.addEventListener('click', (e) => {
+        const tabAbsensi = document.getElementById('tab-absensi');
+        const manualForm = document.getElementById('form-absensi');
+        if (!tabAbsensi || tabAbsensi.classList.contains('hidden')) return;
+        // Jangan ganggu jika sedang mengetik di form manual, search riwayat, atau modal terbuka
+        if (manualForm && !manualForm.classList.contains('hidden')) return;
+        const tag = e.target.tagName;
+        if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(tag) || e.target.closest('button')) return;
+        const anyModalOpen = Array.from(document.querySelectorAll('[id^="modal-"]')).some(m => !m.classList.contains('hidden'));
+        if (!anyModalOpen) {
+          focusBarcodeScanner();
+        }
+      });
+    }
+
+    function renderExporterCodes() {
+      const sql = `-- ============================================================
+-- QUERY SETUP DATABASE SUPABASE (POSTGRESQL) - FIRDAUS PAYROLL
+-- Jalankan query ini di SQL Editor Dashboard Supabase Anda
+-- ============================================================
+
+-- 1. Tabel Master Golongan Gaji
+CREATE TABLE IF NOT EXISTS public.tbl_golongan (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    kode TEXT UNIQUE NOT NULL,
+    rate NUMERIC NOT NULL DEFAULT 0,
+    tunj_default NUMERIC NOT NULL DEFAULT 3000,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 2. Tabel Master Karyawan & Barcode
+CREATE TABLE IF NOT EXISTS public.tbl_karyawan (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    barcode TEXT UNIQUE NOT NULL,
+    nama TEXT NOT NULL,
+    jk TEXT CHECK (jk IN ('LAKI-LAKI', 'PEREMPUAN')),
+    status TEXT,
+    gol TEXT,
+    rate NUMERIC DEFAULT 0,
+    tunj_default NUMERIC DEFAULT 3000,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 3. Tabel Transaksi Absensi Harian
+CREATE TABLE IF NOT EXISTS public.tbl_absensi (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    id_karyawan BIGINT NOT NULL REFERENCES public.tbl_karyawan(id) ON DELETE CASCADE,
+    tanggal DATE NOT NULL,
+    m1 TEXT DEFAULT '',
+    ist TEXT DEFAULT '',
+    m2 TEXT DEFAULT '',
+    plg TEXT DEFAULT '',
+    jam NUMERIC DEFAULT 0,
+    kasbon NUMERIC DEFAULT 0,
+    net NUMERIC DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 4. Index untuk mempercepat pencarian absensi & barcode
+CREATE INDEX IF NOT EXISTS idx_karyawan_barcode ON public.tbl_karyawan(barcode);
+CREATE INDEX IF NOT EXISTS idx_absensi_tanggal ON public.tbl_absensi(tanggal);
+CREATE INDEX IF NOT EXISTS idx_absensi_karyawan ON public.tbl_absensi(id_karyawan);
+
+-- 5. Aktifkan RLS & Izinkan Akses API (Anon Key)
+ALTER TABLE public.tbl_golongan ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tbl_karyawan ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tbl_absensi ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Akses Penuh Golongan" ON public.tbl_golongan;
+CREATE POLICY "Akses Penuh Golongan" ON public.tbl_golongan FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Akses Penuh Karyawan" ON public.tbl_karyawan;
+CREATE POLICY "Akses Penuh Karyawan" ON public.tbl_karyawan FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Akses Penuh Absensi" ON public.tbl_absensi;
+CREATE POLICY "Akses Penuh Absensi" ON public.tbl_absensi FOR ALL USING (true) WITH CHECK (true);
+
+-- 6. Seed Data Awal Golongan Gaji
+INSERT INTO public.tbl_golongan (id, kode, rate, tunj_default) VALUES
+  (1, 'A', 3000, 3000),
+  (2, 'B', 4000, 3000),
+  (3, 'C', 5000, 3000),
+  (4, 'D', 6000, 3000),
+  (5, 'E', 7500, 3000),
+  (6, 'F', 9000, 3000),
+  (7, 'G', 11000, 3000)
+ON CONFLICT (id) DO NOTHING;`;
+
+      const pascal = `unit UnitMain;
+{$mode objfpc}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, DBGrids,
+  StdCtrls, ExtCtrls, SQLite3Conn, SQLDB, DB;
+
+type
+  TFormMain = class(TForm)
+    SQLite3Connection1: TSQLite3Connection;
+    SQLTransaction1: TSQLTransaction;
+    SQLQuery1: TSQLQuery;
+    DataSource1: TDataSource;
+    DBGrid1: TDBGrid;
+    procedure FormCreate(Sender: TObject);
+  private
+    procedure InitDB;
+  end;
+
+var
+  FormMain: TFormMain;
+
+implementation
+
+{$R *.lfm}
+
+procedure TFormMain.FormCreate(Sender: TObject);
+begin
+  SQLite3Connection1.DatabaseName := ExtractFilePath(Application.ExeName) + 'absensi_firdaus.db';
+  InitDB;
+end;
+
+procedure TFormMain.InitDB;
+begin
+  SQLite3Connection1.Connected := True;
+  SQLite3Connection1.ExecuteDirect('CREATE TABLE IF NOT EXISTS tbl_karyawan (id INTEGER PRIMARY KEY, nama TEXT, gol TEXT, rate REAL);');
+  SQLTransaction1.Commit;
+end;
+
+end.`;
+
+      document.getElementById('export-sql-code').value = sql;
+      document.getElementById('export-pascal-code').value = pascal;
+    }
+
+    // Live Clock & Periode Formatting
+    function startLiveClock() {
+      const updateClock = () => {
+        const now = new Date();
+        const badge = document.getElementById('live-clock-badge');
+        if (badge) badge.innerText = now.toTimeString().slice(0, 8);
+      };
+      updateClock();
+      setInterval(updateClock, 1000);
+    }
+
+    function updatePeriodeSetting() {
+      const pStart = document.getElementById('periode-start').value;
+      const pEnd = document.getElementById('periode-end').value;
+      localStorage.setItem('firdaus_pstart', pStart);
+      localStorage.setItem('firdaus_pend', pEnd);
+      const display = document.getElementById('sidebar-periode-display');
+      if (display) display.innerText = `${pStart} s/d ${pEnd}`;
+      renderAll();
+    }
+
+    function formatRupiah(num) {
+      return 'Rp ' + Math.round(num || 0).toLocaleString('id-ID');
+    }
+
+    // Kalkulasi Jam Kerja 4 Shift
+    function timeToMinutes(t) {
+      if (!t || !t.includes(':') || t === '00:00') return null;
+      const [h, m] = t.split(':').map(Number);
+      if (isNaN(h) || isNaN(m)) return null;
+      return h * 60 + m;
+    }
+
+    function computeShiftHours(m1, ist, m2, plg) {
+      let totalMinutes = 0;
+      const minM1 = timeToMinutes(m1);
+      const minIst = timeToMinutes(ist);
+      const minM2 = timeToMinutes(m2);
+      const minPlg = timeToMinutes(plg);
+
+      if (minM1 !== null && minIst !== null && minIst >= minM1) {
+        totalMinutes += (minIst - minM1);
+      }
+      if (minM2 !== null && minPlg !== null && minPlg >= minM2) {
+        totalMinutes += (minPlg - minM2);
+      } else if (minM1 !== null && minPlg !== null && minIst === null && minM2 === null && minPlg >= minM1) {
+        // Jika istirahat & masuk 2 kosong atau default 00:00, hitung penuh dari Masuk 1 ke Pulang
+        totalMinutes += (minPlg - minM1);
+      }
+      return Math.round((totalMinutes / 60) * 100) / 100;
+    }
+
+    function setScanCondition(cond) {
+      selectedScanCondition = cond;
+      const labels = {
+        AUTO: 'Mode: Otomatis (Smart)',
+        M1: 'Mode Manual: Masuk 1',
+        IST: 'Mode Manual: Istirahat',
+        M2: 'Mode Manual: Masuk 2',
+        PLG: 'Mode Manual: Pulang'
+      };
+      const badge = document.getElementById('active-scan-mode-badge');
+      if (badge) badge.innerText = labels[cond] || labels.AUTO;
+
+      document.querySelectorAll('.scan-cond-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-cond') === cond;
+        if (isActive) {
+          btn.className = 'scan-cond-btn py-2 px-1 rounded-xl text-[11px] font-extrabold bg-brand-600 text-white shadow-sm border border-brand-600 transition text-center';
+        } else {
+          btn.className = 'scan-cond-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-white hover:bg-brand-50 text-slate-700 border border-slate-200 transition text-center';
+        }
+      });
+      focusBarcodeScanner();
+    }
+
+    function speakFeedback(text) {
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = 'id-ID';
+          utterance.rate = 1.05;
+          utterance.pitch = 1.0;
+          window.speechSynthesis.speak(utterance);
+        }
+      } catch (e) {}
+    }
+
+    function playBeep(success = true) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = success ? 'sine' : 'sawtooth';
+        osc.frequency.value = success ? 880 : 240;
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + (success ? 0.15 : 0.35));
+      } catch (e) {}
+    }
+
+    // Proses Scan Barcode (Smart 4-Shift)
+    function normalizeBarcode(str) {
+      return String(str || '').replace(/[^A-Z0-9]/gi, '').toUpperCase();
+    }
+
+    function handleBarcodeAutoInput() {
+      clearTimeout(autoScanDebounceTimer);
+      const input = document.getElementById('barcode-scan-input');
+      if (!input) return;
+      const val = normalizeBarcode(input.value);
+      if (val.length < 4) return;
+
+      // Jika kode persis cocok dengan salah satu barcode karyawan, langsung proses otomatis tanpa perlu tekan Enter
+      const exactMatch = karyawanList.find(k => normalizeBarcode(k.barcode) === val);
+      if (exactMatch) {
+        autoScanDebounceTimer = setTimeout(() => {
+          processBarcodeScan();
+        }, 250);
+      }
+    }
+
+    function handleBarcodeKeydown(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        clearTimeout(autoScanDebounceTimer);
+        processBarcodeScan();
+      }
+    }
+
+    async function processBarcodeScan() {
+      const input = document.getElementById('barcode-scan-input');
+      const statusBox = document.getElementById('scan-status-box');
+      if (!input) return;
+
+      const rawCode = input.value.replace(/[\r\n\t]+/g, '').trim().toUpperCase();
+      const normCode = normalizeBarcode(rawCode);
+      input.value = '';
+      focusBarcodeScanner();
+
+      if (!normCode) {
+        playBeep(false);
+        speakFeedback('Coba lagi');
+        return;
+      }
+
+      const emp = karyawanList.find(k => normalizeBarcode(k.barcode) === normCode);
+      if (!emp) {
+        playBeep(false);
+        speakFeedback('Coba lagi');
+        showToast(`Barcode "${rawCode}" tidak ditemukan! Coba lagi.`, 'error');
+        if (statusBox) {
+          statusBox.innerHTML = `<i data-lucide="alert-circle" class="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5"></i>
+            <div><p class="font-bold text-red-700">Barcode Tidak Dikenal (${rawCode}) — Silakan Coba Lagi</p>
+            <p class="text-xs text-slate-600">Pastikan kartu karyawan sudah terdaftar di menu Data Karyawan.</p></div>`;
+          lucide.createIcons();
+        }
+        return;
+      }
+
+      const now = new Date();
+      const todayStr = now.toISOString().split('T')[0];
+      const timeStr = now.toTimeString().slice(0, 5);
+
+      let record = absensiList.find(a => String(a.idKaryawan) === String(emp.id) && a.tanggal === todayStr);
+      let shiftLabel = '';
+
+      if (!record) {
+        const maxId = absensiList.reduce((m, item) => Math.max(m, Number(item.id) || 0), 0);
+        record = {
+          id: maxId + 1,
+          idKaryawan: emp.id,
+          tanggal: todayStr,
+          m1: '',
+          ist: '',
+          m2: '',
+          plg: '',
+          jam: 0,
+          kasbon: 0,
+          net: 0
+        };
+        absensiList.unshift(record);
+      }
+
+      // Tentukan shift berdasarkan pilihan manual atau mode otomatis
+      let targetShift = selectedScanCondition;
+      if (targetShift === 'AUTO') {
+        if (!record.m1) targetShift = 'M1';
+        else if (!record.ist) targetShift = 'IST';
+        else if (!record.m2) targetShift = 'M2';
+        else targetShift = 'PLG';
+      }
+
+      if (targetShift === 'M1') {
+        record.m1 = timeStr;
+        shiftLabel = `Masuk 1 (${timeStr})`;
+      } else if (targetShift === 'IST') {
+        record.ist = timeStr;
+        shiftLabel = `Istirahat (${timeStr})`;
+      } else if (targetShift === 'M2') {
+        record.m2 = timeStr;
+        shiftLabel = `Masuk 2 (${timeStr})`;
+      } else if (targetShift === 'PLG') {
+        // Jika saat pulang, Istirahat dan Masuk 2 tidak dipilih/kosong hari itu, set default ke 00:00
+        if (!record.ist) record.ist = '00:00';
+        if (!record.m2) record.m2 = '00:00';
+        record.plg = timeStr;
+        shiftLabel = `Pulang (${timeStr})`;
+      }
+
+      record.jam = computeShiftHours(record.m1, record.ist, record.m2, record.plg);
+      record.net = Math.round(record.jam * (emp.rate || 0)) - (record.kasbon || 0);
+
+      saveAbsensiToStorage();
+      await sbUpsertAbsensi(record);
+      renderAll();
+      playBeep(true);
+      speakFeedback(`Berhasil, ${emp.nama}`);
+
+      showToast(`BERHASIL: ${emp.nama} — ${shiftLabel}`, 'success');
+      if (statusBox) {
+        statusBox.innerHTML = `<i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5"></i>
+          <div>
+            <p class="font-bold text-emerald-800">${emp.nama} (${emp.barcode}) — ${shiftLabel}</p>
+            <p class="text-xs text-slate-600 mt-0.5">M1: <b>${record.m1 || '-'}</b> | Ist: <b>${record.ist || '-'}</b> | M2: <b>${record.m2 || '-'}</b> | Plg: <b>${record.plg || '-'}</b> | Total: <b>${record.jam} Jam</b></p>
+          </div>`;
+        lucide.createIcons();
+      }
+    }
+
+    function toggleManualAbsensiForm() {
+      const form = document.getElementById('form-absensi');
+      const chev = document.getElementById('manual-form-chevron');
+      if (!form) return;
+      const isHidden = form.classList.toggle('hidden');
+      if (chev) chev.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+    }
+
+    function autoFillTarif() {
+      const empSelect = document.getElementById('abs-karyawan');
+      if (empSelect && empSelect.value) {
+        calculateAbsensiShift();
+      }
+      const golSelect = document.getElementById('emp-golongan');
+      if (golSelect && golSelect.value) {
+        const gol = golonganList.find(g => g.kode === golSelect.value);
+        if (gol) {
+          document.getElementById('emp-rate').value = gol.rate;
+          document.getElementById('emp-tunjangan').value = gol.tunjDefault || 3000;
+        }
+      }
+    }
+
+    function calculateAbsensiShift() {
+      const empId = document.getElementById('abs-karyawan')?.value;
+      const emp = karyawanList.find(k => String(k.id) === String(empId));
+      const rate = emp ? Number(emp.rate) : 0;
+
+      const m1 = document.getElementById('abs-m1')?.value || '';
+      const ist = document.getElementById('abs-ist')?.value || '';
+      const m2 = document.getElementById('abs-m2')?.value || '';
+      const plg = document.getElementById('abs-plg')?.value || '';
+      const kasbon = Number(document.getElementById('abs-kasbon')?.value || 0);
+
+      const jam = computeShiftHours(m1, ist, m2, plg);
+      const kotor = Math.round(jam * rate);
+      const net = kotor - kasbon;
+
+      if (document.getElementById('prev-jam')) document.getElementById('prev-jam').innerText = `${jam.toFixed(2)} Jam`;
+      if (document.getElementById('prev-gaji-kotor')) document.getElementById('prev-gaji-kotor').innerText = formatRupiah(kotor);
+      if (document.getElementById('prev-net')) document.getElementById('prev-net').innerText = formatRupiah(net);
+    }
+
+    async function handleSaveAbsensi(e) {
+      if (e) e.preventDefault();
+      const empId = Number(document.getElementById('abs-karyawan').value);
+      const tanggal = document.getElementById('abs-tanggal').value;
+      const m1 = document.getElementById('abs-m1').value;
+      let ist = document.getElementById('abs-ist').value;
+      let m2 = document.getElementById('abs-m2').value;
+      const plg = document.getElementById('abs-plg').value;
+      const kasbon = Number(document.getElementById('abs-kasbon').value || 0);
+
+      // Jika input manual pulang diisi tanpa istirahat & masuk ke-2, jadikan default 00:00
+      if (plg && !ist) ist = '00:00';
+      if (plg && !m2) m2 = '00:00';
+
+      const emp = karyawanList.find(k => Number(k.id) === empId);
+      if (!emp || !tanggal) {
+        showToast('Pilih karyawan dan tanggal terlebih dahulu!', 'error');
+        return;
+      }
+
+      const jam = computeShiftHours(m1, ist, m2, plg);
+      const net = Math.round(jam * emp.rate) - kasbon;
+      const maxId = absensiList.reduce((m, item) => Math.max(m, Number(item.id) || 0), 0);
+
+      const newAbs = {
+        id: maxId + 1,
+        idKaryawan: empId,
+        tanggal,
+        m1,
+        ist,
+        m2,
+        plg,
+        jam,
+        kasbon,
+        net
+      };
+
+      absensiList.unshift(newAbs);
+      saveAbsensiToStorage();
+      await sbUpsertAbsensi(newAbs);
+      renderAll();
+      showToast(`Absensi manual ${emp.nama} berhasil disimpan!`, 'success');
+    }
+
+    // Render Dropdowns & Tables
+    function updateDropdownOptions() {
+      const absSel = document.getElementById('abs-karyawan');
+      const slipSel = document.getElementById('slip-select-karyawan');
+      const empGolSel = document.getElementById('emp-golongan');
+
+      if (absSel) {
+        const prev = absSel.value;
+        absSel.innerHTML = karyawanList.map(k => `<option value="${k.id}">${k.nama} (${k.barcode}) - Gol ${k.gol}</option>`).join('');
+        if (prev) absSel.value = prev;
+      }
+
+      if (slipSel) {
+        const prevSlip = slipSel.value;
+        slipSel.innerHTML = karyawanList.map(k => `<option value="${k.id}">${k.nama} (Gol ${k.gol})</option>`).join('');
+        if (prevSlip) slipSel.value = prevSlip;
+      }
+
+      if (empGolSel) {
+        const prevGol = empGolSel.value;
+        empGolSel.innerHTML = golonganList.map(g => `<option value="${g.kode}">Golongan ${g.kode} (${formatRupiah(g.rate)}/jam)</option>`).join('');
+        if (prevGol) empGolSel.value = prevGol;
+      }
+    }
+
+    function renderKaryawanTable() {
+      const tbody = document.getElementById('tbl-karyawan-body');
+      if (!tbody) return;
+      const q = (document.getElementById('search-karyawan')?.value || '').toLowerCase();
+      const filtered = karyawanList.filter(k =>
+        k.nama.toLowerCase().includes(q) ||
+        k.gol.toLowerCase().includes(q) ||
+        (k.barcode || '').toLowerCase().includes(q) ||
+        (k.status || '').toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">Tidak ada data karyawan.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((k, idx) => `
+        <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition">
+          <td class="py-3 px-4 font-medium">${idx + 1}</td>
+          <td class="py-3 px-4 font-mono font-bold text-brand-700">${k.barcode}</td>
+          <td class="py-3 px-4 font-bold text-slate-800">${k.nama}</td>
+          <td class="py-3 px-4 text-xs">${k.jk}</td>
+          <td class="py-3 px-4 text-xs">${k.status}</td>
+          <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-brand-700 border border-blue-200">${k.gol}</span></td>
+          <td class="py-3 px-4 font-mono text-xs">${formatRupiah(k.rate)}</td>
+          <td class="py-3 px-4 font-mono text-xs">${formatRupiah(k.tunjDefault)}</td>
+          <td class="py-3 px-4 text-center">
+            <div class="flex items-center justify-center space-x-1.5">
+              <button type="button" onclick="openBarcodeCardModal(${k.id})" class="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1">
+                <i data-lucide="qr-code" class="w-3.5 h-3.5 pointer-events-none"></i>
+                <span>Kartu ID</span>
+              </button>
+              <button type="button" onclick="openEmployeeModal(${k.id})" class="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-600 rounded-lg border border-amber-200">
+                <i data-lucide="edit-2" class="w-3.5 h-3.5 pointer-events-none"></i>
+              </button>
+              <button type="button" onclick="deleteEmployee(${k.id})" class="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg border border-red-200">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5 pointer-events-none"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function renderGolonganTable() {
+      const tbody = document.getElementById('tbl-golongan-body');
+      if (!tbody) return;
+      const q = (document.getElementById('search-golongan')?.value || '').toLowerCase();
+      const filtered = golonganList.filter(g => g.kode.toLowerCase().includes(q));
+
+      tbody.innerHTML = filtered.map((g, idx) => {
+        const countEmp = karyawanList.filter(k => k.gol === g.kode).length;
+        return `
+          <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition">
+            <td class="py-3 px-4">${idx + 1}</td>
+            <td class="py-3 px-4 font-bold text-slate-900">Golongan ${g.kode}</td>
+            <td class="py-3 px-4 font-mono">${formatRupiah(g.rate)}</td>
+            <td class="py-3 px-4 font-mono">${formatRupiah(g.tunjDefault)}</td>
+            <td class="py-3 px-4 text-xs">${countEmp} Karyawan</td>
+            <td class="py-3 px-4 text-center">
+              <div class="flex items-center justify-center space-x-1.5">
+                <button type="button" onclick="openGolonganModal(${g.id})" class="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-600 rounded-lg border border-amber-200">
+                  <i data-lucide="edit-2" class="w-3.5 h-3.5 pointer-events-none"></i>
+                </button>
+                <button type="button" onclick="deleteGolongan(${g.id})" class="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg border border-red-200">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5 pointer-events-none"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderAbsensiTable() {
+      const tbody = document.getElementById('tbl-absensi-body');
+      if (!tbody) return;
+      const q = (document.getElementById('search-absensi')?.value || '').toLowerCase();
+
+      const filtered = absensiList.filter(a => {
+        const emp = karyawanList.find(k => String(k.id) === String(a.idKaryawan));
+        const nama = emp ? emp.nama.toLowerCase() : '';
+        return nama.includes(q) || (a.tanggal || '').includes(q);
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Belum ada riwayat absensi terdaftar.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(a => {
+        const emp = karyawanList.find(k => String(k.id) === String(a.idKaryawan));
+        const nama = emp ? emp.nama : 'Karyawan Dihapus';
+        return `
+          <tr class="border-b border-slate-100 hover:bg-slate-50 transition">
+            <td class="py-2.5 px-3 font-mono">${a.tanggal}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-800">${nama}</td>
+            <td class="py-2.5 px-3 font-mono">${a.m1 || '--:--'} - ${a.ist || '--:--'}</td>
+            <td class="py-2.5 px-3 font-mono">${a.m2 || '--:--'} - ${a.plg || '--:--'}</td>
+            <td class="py-2.5 px-3 text-center font-bold">${Number(a.jam || 0).toFixed(2)} Jam</td>
+            <td class="py-2.5 px-3 font-mono text-amber-600">${formatRupiah(a.kasbon)}</td>
+            <td class="py-2.5 px-3 font-mono font-bold text-brand-600">${formatRupiah(a.net)}</td>
+            <td class="py-2.5 px-3 text-center">
+              <div class="flex items-center justify-center space-x-1">
+                <button type="button" onclick="openEditAbsensiModal(${a.id})" title="Koreksi / Kasbon" class="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-600 rounded-lg border border-amber-200">
+                  <i data-lucide="edit-3" class="w-3.5 h-3.5 pointer-events-none"></i>
+                </button>
+                <button type="button" onclick="window.doDeleteAbsensi(${a.id}, event)" title="Hapus" class="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg border border-red-200">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5 pointer-events-none"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    window.doDeleteAbsensi = function(id, event) {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      showConfirmDialog('Hapus data riwayat absensi ini?', async () => {
+        absensiList = absensiList.filter(a => String(a.id) !== String(id));
+        saveAbsensiToStorage();
+        await sbDeleteAbsensi(id);
+        renderAll();
+        showToast('Riwayat absensi berhasil dihapus.', 'success');
+      }, 'Hapus Riwayat Absensi');
+    };
+
+    function deleteAllAbsensi() {
+      if (absensiList.length === 0) {
+        showToast('Riwayat absensi sudah kosong.', 'info');
+        return;
+      }
+      showConfirmDialog('Yakin ingin menghapus SEMUA riwayat absensi terdaftar? Data rekap juga akan tereset.', async () => {
+        absensiList = [];
+        saveAbsensiToStorage();
+        await sbDeleteAllAbsensi();
+        renderAll();
+        showToast('Semua riwayat absensi berhasil dihapus.', 'success');
+      }, 'Hapus Semua Absensi');
+    }
+
+    // Rekapitulasi Gaji & Slip Gaji
+    function getFilteredAbsensiByPeriode() {
+      const pStart = document.getElementById('periode-start')?.value || '2000-01-01';
+      const pEnd = document.getElementById('periode-end')?.value || '2099-12-31';
+      return absensiList.filter(a => a.tanggal >= pStart && a.tanggal <= pEnd);
+    }
+
+    function calculateEmployeePayroll(emp) {
+      const periodAbs = getFilteredAbsensiByPeriode().filter(a => String(a.idKaryawan) === String(emp.id));
+      const totalJam = periodAbs.reduce((sum, a) => sum + (Number(a.jam) || 0), 0);
+      const totalKasbon = periodAbs.reduce((sum, a) => sum + (Number(a.kasbon) || 0), 0);
+      const gajiKotor = Math.round(totalJam * (Number(emp.rate) || 0));
+      const uangKehadiran = periodAbs.length > 0 ? (periodAbs.length * (Number(emp.tunjDefault) || 0)) : 0;
+      const totalNet = gajiKotor + uangKehadiran - totalKasbon;
+      return {
+        hariHadir: periodAbs.length,
+        totalJam,
+        gajiKotor,
+        totalKasbon,
+        uangKehadiran,
+        totalNet
+      };
+    }
+
+    function renderRekapTable() {
+      const tbody = document.getElementById('tbl-rekap-body');
+      const tfoot = document.getElementById('tbl-rekap-foot');
+      if (!tbody || !tfoot) return;
+
+      const q = (document.getElementById('search-rekap')?.value || '').toLowerCase();
+      const filteredEmp = karyawanList.filter(k => k.nama.toLowerCase().includes(q) || k.gol.toLowerCase().includes(q));
+
+      let sumKotor = 0, sumJam = 0, sumKasbon = 0, sumTunj = 0, sumNet = 0;
+
+      tbody.innerHTML = filteredEmp.map((emp, idx) => {
+        const pay = calculateEmployeePayroll(emp);
+        sumKotor += pay.gajiKotor;
+        sumJam += pay.totalJam;
+        sumKasbon += pay.totalKasbon;
+        sumTunj += pay.uangKehadiran;
+        sumNet += pay.totalNet;
+
+        return `
+          <tr class="border-b border-slate-100 hover:bg-slate-50 transition">
+            <td class="py-3 px-4">${idx + 1}</td>
+            <td class="py-3 px-4 font-bold text-slate-800">${emp.nama}</td>
+            <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-bold">${emp.gol}</span></td>
+            <td class="py-3 px-4 text-right font-mono">${formatRupiah(pay.gajiKotor)}</td>
+            <td class="py-3 px-4 text-center font-mono">${pay.totalJam.toFixed(2)} Jam</td>
+            <td class="py-3 px-4 text-right font-mono text-amber-600">${formatRupiah(pay.totalKasbon)}</td>
+            <td class="py-3 px-4 text-right font-mono text-emerald-600">${formatRupiah(pay.uangKehadiran)}</td>
+            <td class="py-3 px-4 text-right font-mono font-extrabold text-brand-700">${formatRupiah(pay.totalNet)}</td>
+            <td class="py-3 px-4 text-center no-print">
+              <button type="button" onclick="selectSlipEmployee(${emp.id})" class="px-2.5 py-1 bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 rounded-lg text-xs font-semibold">
+                Slip
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="3" class="py-3 px-4 text-right uppercase text-xs">Total Keseluruhan:</td>
+          <td class="py-3 px-4 text-right font-mono">${formatRupiah(sumKotor)}</td>
+          <td class="py-3 px-4 text-center font-mono">${sumJam.toFixed(2)} Jam</td>
+          <td class="py-3 px-4 text-right font-mono text-amber-700">${formatRupiah(sumKasbon)}</td>
+          <td class="py-3 px-4 text-right font-mono text-emerald-700">${formatRupiah(sumTunj)}</td>
+          <td class="py-3 px-4 text-right font-mono text-brand-700">${formatRupiah(sumNet)}</td>
+          <td class="no-print"></td>
+        </tr>
+      `;
+    }
+
+    function selectSlipEmployee(id) {
+      const sel = document.getElementById('slip-select-karyawan');
+      if (sel) sel.value = id;
+      renderPayslipCard();
+      document.getElementById('print-area')?.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function renderPayslipCard() {
+      const container = document.getElementById('payslip-card-container');
+      const sel = document.getElementById('slip-select-karyawan');
+      if (!container || !sel || !sel.value) return;
+
+      const emp = karyawanList.find(k => String(k.id) === String(sel.value));
+      if (!emp) return;
+
+      const pay = calculateEmployeePayroll(emp);
+      const pStart = document.getElementById('periode-start')?.value || '';
+      const pEnd = document.getElementById('periode-end')?.value || '';
+
+      container.innerHTML = `
+        <div class="flex justify-between items-start border-b-2 border-slate-900 pb-3">
+          <div>
+            <h4 class="font-extrabold text-lg text-slate-900">PERUSAHAAN FIRDAUS</h4>
+            <p class="text-xs text-slate-500">SLIP GAJI & KEHADIRAN KARYAWAN</p>
+          </div>
+          <div class="text-right text-xs font-mono">
+            <p class="font-bold">Periode:</p>
+            <p>${pStart} s/d ${pEnd}</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs py-1">
+          <div><span class="text-slate-500">Nama:</span> <strong class="text-slate-900">${emp.nama}</strong></div>
+          <div><span class="text-slate-500">Barcode:</span> <strong class="font-mono">${emp.barcode}</strong></div>
+          <div><span class="text-slate-500">Golongan:</span> <strong>${emp.gol} (${formatRupiah(emp.rate)}/jam)</strong></div>
+          <div><span class="text-slate-500">Kehadiran:</span> <strong>${pay.hariHadir} Hari (${pay.totalJam.toFixed(2)} Jam)</strong></div>
+        </div>
+        <div class="border-t border-b border-slate-300 py-3 space-y-1.5 text-xs font-mono">
+          <div class="flex justify-between"><span>Gaji Pokok (Jam Kerja):</span><span>${formatRupiah(pay.gajiKotor)}</span></div>
+          <div class="flex justify-between text-emerald-700"><span>Uang Kehadiran:</span><span>+ ${formatRupiah(pay.uangKehadiran)}</span></div>
+          <div class="flex justify-between text-red-600"><span>Potongan Kasbon:</span><span>- ${formatRupiah(pay.totalKasbon)}</span></div>
+        </div>
+        <div class="flex justify-between items-center pt-1">
+          <span class="font-bold text-sm text-slate-900">TOTAL DITERIMA (NET):</span>
+          <span class="font-extrabold text-lg font-mono text-brand-700">${formatRupiah(pay.totalNet)}</span>
+        </div>
+      `;
+    }
+
+    function printPayslipDirect() {
+      window.print();
+    }
+
+    // Dashboard & Charts
+    function renderDashboard() {
+      let totalKotor = 0, totalKasbon = 0, totalNet = 0;
+      const labels = [], dataNet = [];
+
+      karyawanList.forEach(emp => {
+        const pay = calculateEmployeePayroll(emp);
+        totalKotor += pay.gajiKotor;
+        totalKasbon += pay.totalKasbon;
+        totalNet += pay.totalNet;
+        labels.push(emp.nama);
+        dataNet.push(pay.totalNet);
+      });
+
+      if (document.getElementById('stat-karyawan')) document.getElementById('stat-karyawan').innerText = karyawanList.length;
+      if (document.getElementById('stat-gaji')) document.getElementById('stat-gaji').innerText = formatRupiah(totalKotor);
+      if (document.getElementById('stat-kasbon')) document.getElementById('stat-kasbon').innerText = formatRupiah(totalKasbon);
+      if (document.getElementById('stat-total')) document.getElementById('stat-total').innerText = formatRupiah(totalNet);
+
+      const ctxGaji = document.getElementById('chartGaji');
+      if (ctxGaji && window.Chart) {
+        if (chartGajiObj) chartGajiObj.destroy();
+        chartGajiObj = new Chart(ctxGaji, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{ label: 'Gaji Bersih (Rp)', data: dataNet, backgroundColor: '#2563eb', borderRadius: 6 }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+
+      const ctxGol = document.getElementById('chartGolongan');
+      if (ctxGol && window.Chart) {
+        if (chartGolObj) chartGolObj.destroy();
+        const golLabels = golonganList.map(g => 'Gol ' + g.kode);
+        const golCounts = golonganList.map(g => karyawanList.filter(k => k.gol === g.kode).length);
+        chartGolObj = new Chart(ctxGol, {
+          type: 'doughnut',
+          data: {
+            labels: golLabels,
+            datasets: [{ data: golCounts, backgroundColor: ['#2563eb', '#10b981', '#f59e0b', '#6366f1', '#ec4899', '#8b5cf6', '#14b8a6'] }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+    }
+
+    // Modal Handlers: Karyawan, Golongan, Kartu Barcode, Edit Absensi
+    function generateNewEmployeeBarcode() {
+      const maxId = karyawanList.reduce((m, item) => Math.max(m, Number(item.id) || 0), 0);
+      document.getElementById('emp-barcode').value = formatBarcodeId(maxId + 1);
+    }
+
+    function openEmployeeModal(id = null) {
+      updateDropdownOptions();
+      const modal = document.getElementById('modal-karyawan');
+      if (id) {
+        const emp = karyawanList.find(k => Number(k.id) === Number(id));
+        if (!emp) return;
+        document.getElementById('modal-emp-title').innerText = 'Edit Data Karyawan';
+        document.getElementById('emp-id').value = emp.id;
+        document.getElementById('emp-barcode').value = emp.barcode;
+        document.getElementById('emp-nama').value = emp.nama;
+        document.getElementById('emp-jk').value = emp.jk;
+        document.getElementById('emp-status').value = emp.status;
+        document.getElementById('emp-golongan').value = emp.gol;
+        document.getElementById('emp-rate').value = emp.rate;
+        document.getElementById('emp-tunjangan').value = emp.tunjDefault || 3000;
+      } else {
+        document.getElementById('modal-emp-title').innerText = 'Tambah Karyawan Baru';
+        document.getElementById('emp-id').value = '';
+        generateNewEmployeeBarcode();
+        document.getElementById('emp-nama').value = '';
+        autoFillTarif();
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closeEmployeeModal() {
+      document.getElementById('modal-karyawan').classList.add('hidden');
+    }
+
+    async function handleSaveEmployee(e) {
+      e.preventDefault();
+      const idVal = document.getElementById('emp-id').value;
+      const barcode = document.getElementById('emp-barcode').value.trim().toUpperCase();
+      const nama = document.getElementById('emp-nama').value.trim().toUpperCase();
+      const jk = document.getElementById('emp-jk').value;
+      const status = document.getElementById('emp-status').value;
+      const gol = document.getElementById('emp-golongan').value;
+      const rate = Number(document.getElementById('emp-rate').value);
+      const tunjDefault = Number(document.getElementById('emp-tunjangan').value);
+
+      let savedEmp;
+      if (idVal) {
+        const idx = karyawanList.findIndex(k => String(k.id) === String(idVal));
+        if (idx !== -1) {
+          karyawanList[idx] = { ...karyawanList[idx], barcode, nama, jk, status, gol, rate, tunjDefault };
+          savedEmp = karyawanList[idx];
+        }
+      } else {
+        const maxId = karyawanList.reduce((m, item) => Math.max(m, Number(item.id) || 0), 0);
+        savedEmp = { id: maxId + 1, barcode, nama, jk, status, gol, rate, tunjDefault };
+        karyawanList.push(savedEmp);
+      }
+
+      saveKaryawanToStorage();
+      if (savedEmp) await sbUpsertKaryawan(savedEmp);
+      closeEmployeeModal();
+      renderAll();
+      showToast(`Data karyawan ${nama} berhasil disimpan!`, 'success');
+    }
+
+    function deleteEmployee(id) {
+      const emp = karyawanList.find(k => String(k.id) === String(id));
+      if (!emp) return;
+      showConfirmDialog(`Hapus karyawan "${emp.nama}" beserta seluruh riwayat absensinya?`, async () => {
+        karyawanList = karyawanList.filter(k => String(k.id) !== String(id));
+        absensiList = absensiList.filter(a => String(a.idKaryawan) !== String(id));
+        saveKaryawanToStorage();
+        saveAbsensiToStorage();
+        await sbDeleteKaryawan(id);
+        renderAll();
+        showToast(`Karyawan ${emp.nama} berhasil dihapus.`, 'success');
+      }, 'Hapus Karyawan');
+    }
+
+    function openGolonganModal(id = null) {
+      const modal = document.getElementById('modal-golongan');
+      if (id) {
+        const g = golonganList.find(item => Number(item.id) === Number(id));
+        if (!g) return;
+        document.getElementById('modal-gol-title').innerText = 'Edit Golongan Gaji';
+        document.getElementById('gol-id').value = g.id;
+        document.getElementById('gol-kode').value = g.kode;
+        document.getElementById('gol-rate').value = g.rate;
+        document.getElementById('gol-tunjangan').value = g.tunjDefault || 3000;
+      } else {
+        document.getElementById('modal-gol-title').innerText = 'Tambah Golongan Gaji Baru';
+        document.getElementById('gol-id').value = '';
+        document.getElementById('gol-kode').value = '';
+        document.getElementById('gol-rate').value = '';
+        document.getElementById('gol-tunjangan').value = 3000;
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closeGolonganModal() {
+      document.getElementById('modal-golongan').classList.add('hidden');
+    }
+
+    async function handleSaveGolongan(e) {
+      e.preventDefault();
+      const idVal = document.getElementById('gol-id').value;
+      const kode = document.getElementById('gol-kode').value.trim().toUpperCase();
+      const rate = Number(document.getElementById('gol-rate').value);
+      const tunjDefault = Number(document.getElementById('gol-tunjangan').value);
+
+      let savedGol;
+      if (idVal) {
+        const idx = golonganList.findIndex(g => String(g.id) === String(idVal));
+        if (idx !== -1) {
+          golonganList[idx] = { ...golonganList[idx], kode, rate, tunjDefault };
+          savedGol = golonganList[idx];
+        }
+      } else {
+        const maxId = golonganList.reduce((m, item) => Math.max(m, Number(item.id) || 0), 0);
+        savedGol = { id: maxId + 1, kode, rate, tunjDefault };
+        golonganList.push(savedGol);
+      }
+
+      saveGolonganToStorage();
+      if (savedGol) await sbUpsertGolongan(savedGol);
+      closeGolonganModal();
+      renderAll();
+      showToast(`Golongan ${kode} berhasil disimpan!`, 'success');
+    }
+
+    function deleteGolongan(id) {
+      const g = golonganList.find(item => String(item.id) === String(id));
+      if (!g) return;
+      showConfirmDialog(`Hapus Golongan "${g.kode}"?`, async () => {
+        golonganList = golonganList.filter(item => String(item.id) !== String(id));
+        saveGolonganToStorage();
+        await sbDeleteGolongan(id);
+        renderAll();
+        showToast(`Golongan ${g.kode} dihapus.`, 'success');
+      }, 'Hapus Golongan');
+    }
+
+    function openBarcodeCardModal(empId) {
+      const emp = karyawanList.find(k => String(k.id) === String(empId));
+      if (!emp) return;
+      document.getElementById('card-emp-nama').innerText = emp.nama;
+      document.getElementById('card-emp-info').innerText = `Golongan ${emp.gol} • ${emp.jk}`;
+      if (window.JsBarcode) {
+        JsBarcode("#barcode-svg-render", emp.barcode, {
+          format: "CODE128",
+          lineColor: "#0f172a",
+          width: 2,
+          height: 55,
+          displayValue: true
+        });
+      }
+      document.getElementById('modal-barcode-card').classList.remove('hidden');
+    }
+
+    function closeBarcodeCardModal() {
+      document.getElementById('modal-barcode-card').classList.add('hidden');
+    }
+
+    function printEmployeeIdCard() {
+      document.body.classList.add('printing-idcard');
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing-idcard'), 500);
+    }
+
+    function openEditAbsensiModal(absId) {
+      const a = absensiList.find(item => String(item.id) === String(absId));
+      if (!a) return;
+      const emp = karyawanList.find(k => String(k.id) === String(a.idKaryawan));
+      document.getElementById('edit-abs-id').value = a.id;
+      document.getElementById('edit-abs-emp-name').innerText = emp ? emp.nama : 'Karyawan';
+      document.getElementById('edit-abs-date').innerText = `Tanggal: ${a.tanggal}`;
+      document.getElementById('edit-abs-m1').value = a.m1 || '';
+      document.getElementById('edit-abs-ist').value = a.ist || '';
+      document.getElementById('edit-abs-m2').value = a.m2 || '';
+      document.getElementById('edit-abs-plg').value = a.plg || '';
+      document.getElementById('edit-abs-kasbon').value = a.kasbon || 0;
+      document.getElementById('modal-edit-absensi').classList.remove('hidden');
+    }
+
+    function closeEditAbsensiModal() {
+      document.getElementById('modal-edit-absensi').classList.add('hidden');
+    }
+
+    async function handleUpdateAbsensi(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-abs-id').value;
+      const idx = absensiList.findIndex(a => String(a.id) === String(id));
+      if (idx === -1) return;
+
+      const m1 = document.getElementById('edit-abs-m1').value;
+      const ist = document.getElementById('edit-abs-ist').value;
+      const m2 = document.getElementById('edit-abs-m2').value;
+      const plg = document.getElementById('edit-abs-plg').value;
+      const kasbon = Number(document.getElementById('edit-abs-kasbon').value || 0);
+
+      const emp = karyawanList.find(k => String(k.id) === String(absensiList[idx].idKaryawan));
+      const rate = emp ? Number(emp.rate) : 0;
+      const jam = computeShiftHours(m1, ist, m2, plg);
+      const net = Math.round(jam * rate) - kasbon;
+
+      absensiList[idx] = { ...absensiList[idx], m1, ist, m2, plg, jam, kasbon, net };
+      saveAbsensiToStorage();
+      await sbUpsertAbsensi(absensiList[idx]);
+      closeEditAbsensiModal();
+      renderAll();
+      showToast('Koreksi jam & kasbon berhasil disimpan!', 'success');
+    }
+
+    function renderAll() {
+      updateDropdownOptions();
+      renderKaryawanTable();
+      renderGolonganTable();
+      renderAbsensiTable();
+      renderRekapTable();
+      renderPayslipCard();
+      renderDashboard();
+      renderExporterCodes();
+    }
+
+    // Initialize App
+    window.onload = async function() {
+      loadStoredData();
+      startLiveClock();
+      setupAutoFocusKeeper();
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('abs-tanggal').value = today;
+      autoFillTarif();
+      switchTab('absensi');
+      await initSupabaseFromStorage();
+    };
+  </script>
+</body>
+</html>
